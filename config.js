@@ -3,8 +3,8 @@
 // Ganti SUPABASE_URL & SUPABASE_ANON_KEY dengan milik project HPM PCC Anda
 // ============================================================================
 
-const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const SUPABASE_URL = 'https://tiblbywclccicrptavrm.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_hRJJEWHTMD4-6c88qIaDAA_Ih4tNjiC';
 
 const isConfigured = SUPABASE_URL !== 'YOUR_SUPABASE_URL' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY';
 const db = (window.supabase && isConfigured)
