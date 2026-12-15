@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Cetak Label PCC - HPM Label System</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    @page { size: A4 portrait; margin: 8mm 0 0 0; }
+    body { margin: 0; padding: 0; font-family: 'Arial Narrow', Arial, sans-serif; background: #eee; }
+    .print-area { display: flex; flex-direction: column; align-items: center; background: white; min-height: 100vh; }
+    
+    .label-container { 
+      width: 200mm; height: 70mm; border: 1px solid black; 
+      display: flex; flex-direction: column; background: white; 
+      overflow: hidden; position: relative; margin-bottom: 1mm; 
+      page-break-inside: avoid; 
+    }
+    .label-container:nth-child(4n) { page-break-after: always; }
+
+    .header-row { 
+      display: flex; justify-content: space-between; align-items: center; 
+      padding: 0 4mm; height: 24px; border-bottom: 1px solid black; 
+    }
+
+    .main-grid { 
+      display: grid; grid-template-columns: 28% 40% 32%; 
+      flex-grow: 1; height: calc(100% - 24px); 
+    }
+
+    .col { border-right: 1px solid black; display: flex; flex-direction: column; height: 100%; position: relative; }
+    .col:last-child { border-right: none; }
+
+    .align-box {
+      display: flex; align-items: center; height: 30px;
+      border-bottom: 1.5px solid black; padding: 0 5px;
+    }
+    .align-lbl { font-size: 7.5pt; font-weight: bold; width: 70px; flex-shrink: 0; }
+    .align-val { font-size: 10pt; font-weight: bold; }
+
+    .box-row { 
+      border-bottom: 1.5px solid black; padding: 0 5px; 
+      display: flex; flex-direction: column; justify-content: center; 
+    }
+    .lbl-sm { font-size: 7pt; line-height: 1; color: #000; }
+    .val-bd { font-size: 9.5pt; font-weight: bold; line-height: 1; }
+
+    .footer-hpm { 
+      position: absolute; bottom: 3px; left: 5px; line-height: 1; 
+      background: white; width: calc(100% - 10px); 
+    }
+
+    .barcode-area { 
+      text-align: center; border-top: 1.5px solid black; flex-grow: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; 
+    }
+    .barcode-area svg { max-width: 95%; height: 35px; }
+
+    .sq-grid { display: flex; }
+    .sq { width: 12px; height: 12px; border: 1px solid black; margin-right: -1px; }
+
+    .floating-print-btn { 
+      position: fixed; bottom: 20px; right: 20px; padding: 12px 25px; 
+      background-color: #d93025; color: white; border: none; border-radius: 50px; 
+      font-size: 14px; font-weight: bold; cursor: pointer; 
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; 
+    }
+
+    #loading-msg { padding: 40px; font-size: 16px; font-weight: bold; color: #333; }
+
+    @media print { 
+      .no-print { display: none !important; } 
+      body { background: none; } 
+      .label-container { border: 2.5px solid black; margin-bottom: 0; } 
+    }
+  </style>
+</head>
+<body>
+
+<button class="floating-print-btn no-print" onclick="window.print()">🖨️ PRINT / SAVE AS PDF</button>
+
+<div class="print-area" id="printArea">
+  <div id="loading-msg" class="no-print">⏳ Menyiapkan Label PCC...</div>
+</div>
+
+<script>
+  async function initPrintPcc() {
+    const params = new URLSearchParams(window.location.search);
+    const idsParam = params.get('ids');
+    const printArea = document.getElementById('printArea');
+
+    if (!idsParam || !db) {
+      printArea.innerHTML = '<div id="loading-msg">⚠️ Tidak ada ID label yang dipilih atau Supabase belum diatur.</div>';
+      return;
+    }
+
+    const ids = idsParam.split(',').map(id => parseInt(id.trim(), 10)).filter(id => !isNaN(id));
+    const { data, error } = await db.from('hpm_data_label').select('*').in('id', ids);
+
+    if (error) {
+      printArea.innerHTML = `<div id="loading-msg">❌ Error mengambil data: ${error.message}</div>`;
+      return;
+    }
+
+    const orderedLabels = ids.map(id => data.find(item => item.id === id)).filter(Boolean);
+    if (orderedLabels.length === 0) {
+      printArea.innerHTML = '<div id="loading-msg">⚠️ Data label tidak ditemukan di database.</div>';
+      return;
+    }
+
+    const lotCounts = {};
+    const currentLotIndex = {};
+    orderedLabels.forEach(item => {
+      const lotId = item.kd_lot || "N/A";
+      lotCounts[lotId] = (lotCounts[lotId] || 0) + 1;
+    });
+
+    let html = "";
+    orderedLabels.forEach((label, i) => {
+      const lotId = label.kd_lot || "N/A";
+      currentLotIndex[lotId] = (currentLotIndex[lotId] || 0) + 1;
+      const pageText = `${currentLotIndex[lotId]} / ${lotCounts[lotId]}`;
+
+      html += `
+      <div class="label-container">
+        <div class="header-row">
+          <div style="flex:1"></div>
+          <div style="text-align:center; font-size: 12pt; font-weight: bold;">Parts Contents Card</div>
+          <div style="flex:1; text-align:right; font-size: 10pt;">PAGE : ${pageText}</div>
+        </div>
+        
+        <div class="main-grid">
+          <div class="col">
+            <div class="align-box"><span class="align-lbl">FROM:</span><span class="align-val">${label.from_code || ''}</span></div>
+            <div class="align-box"><span class="align-lbl">TO:</span><span class="align-val">${label.to_code || ''}</span></div>
+            <div class="align-box"><span class="align-lbl">Supply Address:</span><span class="align-val">${label.supply_addr || ''}</span></div>
+            <div class="box-row" style="height: 16px;"><span class="lbl-sm">Next Supply Address: <b class="val-bd" style="font-size:8pt;">${label.next_supply_addr || ''}</b></span></div>
+            <div class="align-box"><span class="align-lbl">M/S ID:</span><span class="align-val">${label.ms_id || ''}</span></div>
+            
+            <div style="display:flex; border-bottom: 1.5px solid black; height: 32px;">
+              <div style="flex:1.2; border-right: 1.5px solid black; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;">
+                <span class="lbl-sm">Inventory Category</span><div class="val-bd" style="font-size:8.5pt">${label.inventory_cat || ''}</div>
+              </div>
+              <div style="flex:1; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;">
+                <span class="lbl-sm">Part weight</span>
+              </div>
+            </div>
+            <div class="footer-hpm">
+              <div style="font-size: 14pt; font-weight: 800;">HPM</div>
+              <div style="font-size: 14pt; font-weight: bold; white-space: nowrap;">Honda Prospect Motor</div>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="box-row" style="height: 32px;"><div style="font-size: 16pt; font-weight: bold;">${label.part_no || ''}</div></div>
+            <div class="box-row" style="height: 22px;"><div style="font-size: 12pt; font-weight: bold;">${label.part_name || ''}</div></div>
+            <div class="box-row" style="height: 16px;"><span class="lbl-sm">Part Color Code <b class="val-bd">${label.color_code || ''}</b></span></div>
+            
+            <div style="display:grid; grid-template-columns: 1.1fr 0.8fr 1.1fr; border-bottom: 1.5px solid black; height: 32px;">
+              <div style="border-right: 1.5px solid black; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;"><span class="lbl-sm">P/S Code</span><div class="val-bd">${label.ps_code || ''}</div></div>
+              <div style="border-right: 1.5px solid black; text-align:center; display:flex; flex-direction:column; justify-content:center;"><span class="lbl-sm">Order Class</span><div class="val-bd">${label.order_class || ''}</div></div>
+              <div style="padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;"><span class="lbl-sm">SP Order No.</span><div class="val-bd">${label.sp_order_no || ''}</div></div>
+            </div>
+            
+            <div class="box-row" style="height: 24px;"><span class="lbl-sm">Production SEQ No.</span><div class="val-bd" style="font-size:11pt;">${label.prod_seq || ''}</div></div>
+            <div class="box-row" style="height: 24px; border-bottom:none;"><span class="lbl-sm">KD Lot No.</span><div class="val-bd" style="font-size:11pt;">${label.kd_lot || ''}</div></div>
+            
+            <div class="barcode-area">
+              <svg id="bc_${i}"></svg>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="box-row" style="display:flex; flex-direction:row; justify-content:space-between; align-items:center; height: 32px;">
+              <span style="font-size: 10pt; font-weight:bold">Ship</span><span style="font-size: 18pt; font-weight: 300;">${label.ship_qty || ''}</span>
+            </div>
+            
+            <div style="display:flex; padding: 2px 4px; border-bottom: 1px solid black; height: 58px;">
+              <div style="flex:1; display:flex; flex-direction:column; justify-content: flex-start; padding-top: 2px;">
+                <div class="sq-grid" style="margin-bottom:4px;"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div>
+                <span class="lbl-sm">Date : <b class="val-bd" style="font-size:8.5pt;">${label.ship_date || ''}</b></span>
+                <span class="lbl-sm">Time : <b class="val-bd" style="font-size:8.5pt;">${label.ship_time || ''}</b></span>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:center; width:54px; height:54px;">
+                <canvas id="qr_${i}"></canvas>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1.5fr 1fr; height: 38px; border-bottom: 1.5px solid black;">
+              <div style="border-right: 1px solid black; padding: 1px;"><span class="lbl-sm">HNS*</span></div>
+              <div style="border-right: 1px solid black; padding: 1px;"><span class="lbl-sm">Production Day</span></div>
+              <div style="padding: 1px;"><span class="lbl-sm">Production</span></div>
+            </div>
+            <div style="display:flex; border-bottom: 1px solid black; height: 35px;">
+              <div style="flex:1.5; padding: 1px 4px; border-right: none; display:flex; flex-direction:column; justify-content:center;">
+                <span class="lbl-sm">DCC Date</span>
+                <div class="sq-grid"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div>
+              </div>
+              <div style="flex:1; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center; border-left: none;">
+                <span class="lbl-sm">DCC Time</span>
+                <div class="sq-grid"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; flex-grow:1; padding: 0 4px; justify-content: space-between;">
+              <span class="lbl-sm" style="font-weight:bold; margin-right: 10px;">Ship Quantity</span>
+              <div class="sq-grid" style="padding-right: 5px;">
+                <div class="sq" style="width:18px; height:18px"></div>
+                <div class="sq" style="width:18px; height:18px"></div>
+                <div class="sq" style="width:18px; height:18px"></div>
+                <div class="sq" style="width:18px; height:18px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    });
+
+    printArea.innerHTML = html;
+
+    orderedLabels.forEach((label, j) => {
+      if (label.barcode_value) {
+        try {
+          JsBarcode(`#bc_${j}`, label.barcode_value, { 
+            format: "CODE128", displayValue: true, text: label.barcode_visual || label.barcode_value, 
+            fontSize: 14, fontOptions: "bold", height: 35, width: 1.2, margin: 0, textMargin: 1 
+          });
+        } catch (e) { console.error(e); }
+      }
+      if (label.qr_value) {
+        new QRious({ element: document.getElementById(`qr_${j}`), value: label.qr_value, size: 54 });
+      }
+    });
+  }
+
+  window.onload = initPrintPcc;
+</script>
+</body>
+</html>

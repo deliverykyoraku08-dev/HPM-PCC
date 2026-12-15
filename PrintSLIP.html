@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Printing Center SLIP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 p-4 md:p-6 text-slate-800">
+
+  <div id="loading" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex flex-col items-center justify-center">
+    <div class="bg-white p-6 rounded-2xl shadow-xl flex flex-col items-center">
+      <div class="w-10 h-10 border-4 border-rose-100 border-t-rose-600 rounded-full animate-spin mb-3"></div>
+      <div id="statusTxt" class="text-sm font-bold text-slate-700">Memuat Data...</div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto space-y-4">
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <h2 class="text-xl font-bold text-slate-800">Printing Center — Dokumen SLIP</h2>
+        <p class="text-xs text-slate-500">Pilih item SLIP untuk dicetak dalam format 3-rangkap (Order, Receipt, Copy) A4 Landscape.</p>
+      </div>
+      <div id="selectedCountHeader" class="hidden bg-rose-600 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-sm">
+        0 Item Terpilih
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 bg-slate-50/70 border-b border-slate-200 items-end">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Pencarian Cepat</label>
+          <div class="relative">
+            <i class="fas fa-search absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+            <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Part No, Nama, atau No Slip..." class="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:outline-none text-xs">
+          </div>
+        </div>
+        
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Filter Tanggal Delivery</label>
+          <input type="date" id="dateInput" onchange="filterTable()" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:outline-none text-xs">
+        </div>
+
+        <div>
+          <button onclick="printSelected()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-xs">
+            <i class="fas fa-print"></i> CETAK DOKUMEN SLIP TERPILIH
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[540px]">
+        <table id="mainTable" class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-wider sticky top-0 z-10 border-b border-slate-200">
+            <tr>
+              <th class="p-3 w-10"><input type="checkbox" onclick="selectAll(this)" class="rounded border-slate-300 text-rose-600"></th>
+              <th class="p-3">Delv. Date</th>
+              <th class="p-3">Part No</th>
+              <th class="p-3">Part Name</th>
+              <th class="p-3 text-center">Qty</th>
+              <th class="p-3">Prod SEQ</th>
+              <th class="p-3">KD Lot No</th>
+              <th class="p-3">Slip No</th>
+            </tr>
+            <tr class="bg-slate-100/80">
+              <th class="p-1.5"></th>
+              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="1" onkeyup="filterTable()"></th>
+              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="2" onkeyup="filterTable()"></th>
+              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="3" onkeyup="filterTable()"></th>
+              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="4" onkeyup="filterTable()"></th>
+              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="5" onkeyup="filterTable()"></th>
+              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="6" onkeyup="filterTable()"></th>
+              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="7" onkeyup="filterTable()"></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+      
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs">
+        <div class="flex items-center gap-3 text-slate-600">
+          <span id="rowCount" class="bg-slate-200/80 px-2.5 py-1 rounded font-medium">Menampilkan 0 data</span>
+          <span id="selectedCount" class="font-bold text-rose-600">0 dipilih</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] font-bold text-slate-500 uppercase">Tampilkan:</label>
+          <select id="pageSize" onchange="filterTable()" class="px-2.5 py-1 border border-slate-300 rounded-md bg-white text-xs font-semibold">
+            <option value="20">20 baris</option>
+            <option value="50">50 baris</option>
+            <option value="100">100 baris</option>
+            <option value="all">Semua</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showLoading(txt) { document.getElementById('loading').classList.remove('hidden'); document.getElementById('statusTxt').innerText = txt; }
+    function hideLoading() { document.getElementById('loading').classList.add('hidden'); }
+
+    async function loadTable() {
+      if (!db) return;
+      showLoading("Menghubungkan ke Supabase...");
+      const { data, error } = await db
+        .from('hpm_data_slip')
+        .select('*')
+        .order('id', { ascending: false })
+        .limit(2000);
+
+      hideLoading();
+      if (error) {
+        document.getElementById('tableBody').innerHTML = `<tr><td colspan="8" class="text-center py-10 text-rose-500 font-medium">Gagal mengambil data: ${error.message}</td></tr>`;
+        return;
+      }
+
+      if (data && data.length > 0) {
+        renderData(data);
+      } else {
+        document.getElementById('tableBody').innerHTML = '<tr><td colspan="8" class="text-center py-10 text-slate-400">Tidak ada data SLIP ditemukan.</td></tr>';
+      }
+    }
+
+    function renderData(data) {
+      let html = "";
+      const currentYear = new Date().getFullYear(); 
+
+      data.forEach(row => {
+        let rawDate = row.del_date ? row.del_date.toString() : ''; 
+        let displayDate = rawDate;
+
+        if (rawDate.includes('-')) {
+          let parts = rawDate.split('-');
+          if (parts.length >= 2) {
+            let yrShort = (row.ship_date && row.ship_date.length >= 4) ? row.ship_date.substring(2, 4) : currentYear.toString().slice(-2);
+            displayDate = `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${yrShort}`;
+          }
+        }
+
+        html += `
+          <tr class="hover:bg-rose-50/40 transition">
+            <td class="p-3"><input type="checkbox" class="chk rounded border-slate-300 text-rose-600 cursor-pointer" value="${row.id}" onchange="updateSelectedCount()"></td>
+            <td class="p-3 whitespace-nowrap font-semibold text-blue-700">${displayDate}</td>
+            <td class="p-3 font-bold text-slate-800">${row.part_no || '-'}</td>
+            <td class="p-3 text-slate-600">${row.part_name || '-'}</td>
+            <td class="p-3 font-bold text-center bg-slate-50/60">${row.ship_qty || '0'}</td>
+            <td class="p-3 font-mono text-slate-500">${row.prod_seq || '-'}</td>
+            <td class="p-3">${row.kd_lot || '-'}</td>
+            <td class="p-3 font-bold text-rose-600">${row.slip || '-'}</td>
+          </tr>`;
+      });
+
+      document.getElementById('tableBody').innerHTML = html;
+      filterTable();
+    }
+
+    window.onload = loadTable;
+
+    function filterTable() {
+      const globalSearch = document.getElementById("searchInput").value.toUpperCase();
+      const dateVal = document.getElementById("dateInput").value;
+      const limit = document.getElementById("pageSize").value;
+      const colFilters = document.querySelectorAll(".column-filter");
+      const rows = document.querySelectorAll("#tableBody tr");
+      let visibleCount = 0;
+
+      rows.forEach(tr => {
+        const cells = tr.getElementsByTagName("td");
+        let matchAllFilters = true;
+
+        if (globalSearch && !tr.innerText.toUpperCase().includes(globalSearch)) matchAllFilters = false;
+
+        colFilters.forEach(input => {
+          const colIndex = input.getAttribute("data-col");
+          const filterValue = input.value.toUpperCase();
+          if (filterValue && cells[colIndex]) {
+            if (!cells[colIndex].innerText.toUpperCase().includes(filterValue)) matchAllFilters = false;
+          }
+        });
+
+        if (dateVal) {
+          const dateCellText = cells[1] ? cells[1].innerText : "";
+          const p = dateCellText.split('/');
+          if (p.length === 3) {
+            const formattedDateCell = `20${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+            if (formattedDateCell !== dateVal) matchAllFilters = false;
+          }
+        }
+
+        if (matchAllFilters) {
+          if (limit !== "all" && visibleCount >= parseInt(limit)) {
+            tr.style.display = "none";
+          } else {
+            tr.style.display = "";
+            visibleCount++;
+          }
+        } else {
+          tr.style.display = "none";
+        }
+      });
+
+      document.getElementById('rowCount').innerText = `Menampilkan ${visibleCount} dari ${rows.length} data`;
+    }
+
+    function selectAll(s) { 
+      document.querySelectorAll('.chk').forEach(c => { 
+        if (c.closest('tr').style.display !== 'none') c.checked = s.checked; 
+      }); 
+      updateSelectedCount();
+    }
+
+    function updateSelectedCount() {
+      const count = document.querySelectorAll('.chk:checked').length;
+      document.getElementById('selectedCount').innerText = `${count} dipilih`;
+      const headerIndicator = document.getElementById('selectedCountHeader');
+      if (count > 0) {
+        headerIndicator.innerText = `${count} Item Terpilih`;
+        headerIndicator.classList.remove('hidden');
+      } else {
+        headerIndicator.classList.add('hidden');
+      }
+    }
+
+    function printSelected() {
+      const ids = Array.from(document.querySelectorAll('.chk:checked')).map(c => c.value);
+      if (ids.length === 0) return alert("Pilih data yang akan dicetak!");
+      window.open('FormSLIP.html?ids=' + ids.join(','), '_blank');
+    }
+  </script>
+</body>
+</html>

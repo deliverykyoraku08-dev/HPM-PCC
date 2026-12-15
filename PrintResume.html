@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Print Resume Daily - HPM Label System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    @page { size: A4 landscape; margin: 8mm; }
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; }
+    .container { width: 100%; }
+    .header { text-align: center; margin-bottom: 15px; }
+    .header h1 { font-size: 22px; margin: 0; font-weight: bold; }
+    .header h2 { font-size: 16px; margin: 5px 0; font-weight: bold; }
+    .header p { margin: 2px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    thead { display: table-header-group; }
+    tfoot { display: table-footer-group; }
+    tr { page-break-inside: avoid; }
+    th { background: #1e293b; color: white; border: 1px solid #999; padding: 4px; font-size: 9px; }
+    td { border: 1px solid #bbb; text-align: center; padding: 3px; font-size: 8px; }
+    td.part { text-align: left; font-weight: bold; width: 170px; }
+    td.total { background: #f1f5f9; font-weight: bold; }
+    .holiday { background: #fee2e2; color: #b91c1c; }
+    .footer { margin-top: 15px; text-align: right; font-size: 11px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>HPM LABEL SYSTEM</h1>
+    <h2>RESUME DAILY</h2>
+    <p id="periode"></p>
+    <p id="tanggalCetak"></p>
+  </div>
+  <table>
+    <thead id="theadPrint"></thead>
+    <tbody id="tbodyPrint">
+      <tr><td style="padding: 30px; font-size: 12px;">⏳ Memuat data Resume Daily...</td></tr>
+    </tbody>
+  </table>
+  <div class="footer">Printed by HPM Label System</div>
+</div>
+
+<script>
+  async function initPrintResume() {
+    const params = new URLSearchParams(window.location.search);
+    const month = params.get("month") || new Date().toISOString().slice(0, 7);
+
+    document.getElementById("periode").innerHTML = "Periode : " + month;
+    document.getElementById("tanggalCetak").innerHTML = "Tanggal Cetak : " + new Date().toLocaleString("id-ID");
+
+    if (!db) {
+      document.getElementById("tbodyPrint").innerHTML = `<tr><td style="padding:20px; color:red;">❌ Supabase belum dikonfigurasi di config.js</td></tr>`;
+      return;
+    }
+
+    const [year, monthNo] = month.split("-").map(Number);
+    const totalDays = new Date(year, monthNo, 0).getDate();
+    const startDate = `${year}-${String(monthNo).padStart(2, '0')}-01`;
+    const endDate = `${year}-${String(monthNo).padStart(2, '0')}-${String(totalDays).padStart(2, '0')}`;
+
+    const { data, error } = await db
+      .from('hpm_weekly')
+      .select('part_number, part_description, effective_date, effective_qty')
+      .gte('effective_date', startDate)
+      .lte('effective_date', endDate);
+
+    if (error) {
+      document.getElementById("tbodyPrint").innerHTML = `<tr><td style="padding:20px; color:red;">❌ Gagal memuat data: ${error.message}</td></tr>`;
+      return;
+    }
+
+    const resume = {};
+    (data || []).forEach(row => {
+      if (!row.part_number || !row.effective_date) return;
+      const dayNum = parseInt(row.effective_date.split('-')[2], 10);
+      const qty = Number(row.effective_qty) || 0;
+
+      if (!resume[row.part_number]) {
+        resume[row.part_number] = { name: row.part_description || '', daily: {} };
+      }
+      resume[row.part_number].daily[dayNum] = (resume[row.part_number].daily[dayNum] || 0) + qty;
+    });
+
+    renderPrint(resume, year, monthNo, totalDays);
+  }
+
+  function renderPrint(data, year, monthNo, totalDays) {
+    let head = `
+      <tr>
+        <th rowspan="2">Part Number</th>
+        <th colspan="${totalDays}">Delivery Date</th>
+        <th rowspan="2">Total</th>
+      </tr>
+      <tr>
+    `;
+
+    for (let i = 1; i <= totalDays; i++) {
+      const d = new Date(year, monthNo - 1, i);
+      const holiday = d.getDay() == 0 || d.getDay() == 6;
+      head += `<th class="${holiday ? 'holiday' : ''}">${i}</th>`;
+    }
+    head += "</tr>";
+    document.getElementById("theadPrint").innerHTML = head;
+
+    const partNos = Object.keys(data).sort();
+    if (partNos.length === 0) {
+      document.getElementById("tbodyPrint").innerHTML = `<tr><td colspan="${totalDays + 2}" style="padding:20px; color:red;">Data tidak ditemukan untuk periode ini.</td></tr>`;
+      return;
+    }
+
+    let body = "";
+    partNos.forEach(part => {
+      let total = 0;
+      body += "<tr>";
+      body += `<td class="part">${part}</td>`;
+
+      for (let i = 1; i <= totalDays; i++) {
+        const qty = data[part].daily[i] || 0;
+        total += Number(qty);
+        body += `<td>${qty == 0 ? "" : qty}</td>`;
+      }
+
+      body += `<td class="total">${total.toLocaleString()}</td>`;
+      body += "</tr>";
+    });
+
+    document.getElementById("tbodyPrint").innerHTML = body;
+    setTimeout(function () { window.print(); }, 500);
+  }
+
+  window.onload = initPrintResume;
+</script>
+</body>
+</html>

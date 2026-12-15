@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Cetak Dokumen SLIP - HPM Label System</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; }
+    body { margin: 0; padding: 0; font-family: 'Arial Narrow', Arial, sans-serif; background: #eee; }
+    .page-container { width: 290mm; margin: 0 auto; background: white; padding: 2px; min-height: 100vh; }
+    .label-wrapper {
+      display: grid; grid-template-columns: 102mm 85mm 102mm; 
+      border: 1.5px solid #000; height: 92mm; margin: 0 auto 4mm auto; 
+      page-break-inside: avoid; break-inside: avoid; overflow: hidden; position: relative;
+    }
+    .section { border-right: 1.2px dashed #000; padding: 2mm 3mm; position: relative; }
+    .section:last-child { border-right: none; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 1mm; }
+    td { border: 1px solid black; padding: 1px 3px; vertical-align: top; height: 18px; }
+    .lbl { font-size: 6.2pt; display: block; color: #000; text-transform: uppercase; line-height: 1; }
+    .val { font-size: 8.2pt; line-height: 1; word-break: break-all; }
+    .title { font-size: 13pt; font-weight: bold; line-height: 1; }
+    .box-center { text-align: left; vertical-align: middle; }
+    .box-val { font-size: 9pt; }
+    .barcode-wrapper { display: flex; justify-content: center; margin-top: 1px; }
+    .barcode-box { text-align: left; display: inline-block; }
+    .barcode-svg { height: 50px; min-width: 227px; }
+    .qr-container { display: flex; flex-direction: column; align-items: flex-start; justify-content: left; width: 100%; margin-top: 2px; }
+    .footer-brand { position: absolute; bottom: 3px; right: 15px; text-align: right; }
+    .brand-hpm { font-size: 10pt; font-weight: 500; line-height: 0.8; }
+    .brand-full { font-size: 8pt; font-weight: bold; }
+    #loading-msg { padding: 40px; text-align: center; font-size: 16px; font-weight: bold; }
+
+    @media print {
+      .no-print { display: none !important; }
+      @page { size: A4 landscape; margin: 0; }
+      body { background: white; margin: 0; padding: 0; -webkit-print-color-adjust: exact; }
+      .page-container { width: 100%; margin: 0; padding: 0; }
+      .label-wrapper {
+        height: 88mm; width: 280mm; margin: 10mm auto; border: 1.5px solid #000;
+        page-break-inside: avoid; break-inside: avoid; position: relative; overflow: hidden;
+        display: grid; grid-template-columns: 102mm 85mm 93mm;
+      }
+      .label-wrapper:nth-child(odd) { break-before: page; page-break-before: always; margin-top: 10mm; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="no-print" style="padding: 10px; background: #f8f9fa; border-bottom: 1px solid #ddd; text-align: right;">
+  <button onclick="window.print()" style="padding: 10px 20px; cursor: pointer; background: #d9534f; color: white; border: none; border-radius: 4px; font-weight: bold;">
+    🖨️ PRINT SLIP
+  </button>
+</div>
+
+<div class="page-container" id="pageContainer">
+  <div id="loading-msg" class="no-print">⏳ Menyiapkan Dokumen SLIP...</div>
+</div>
+
+<script>
+  async function initPrintSlip() {
+    const params = new URLSearchParams(window.location.search);
+    const idsParam = params.get('ids');
+    const container = document.getElementById('pageContainer');
+
+    if (!idsParam || !db) {
+      container.innerHTML = '<div id="loading-msg">⚠️ Tidak ada ID SLIP yang dipilih atau Supabase belum diatur.</div>';
+      return;
+    }
+
+    const ids = idsParam.split(',').map(id => parseInt(id.trim(), 10)).filter(id => !isNaN(id));
+    const { data, error } = await db.from('hpm_data_slip').select('*').in('id', ids);
+
+    if (error) {
+      container.innerHTML = `<div id="loading-msg">❌ Error mengambil data: ${error.message}</div>`;
+      return;
+    }
+
+    const orderedLabels = ids.map(id => data.find(item => item.id === id)).filter(Boolean);
+    if (orderedLabels.length === 0) {
+      container.innerHTML = '<div id="loading-msg">⚠️ Data SLIP tidak ditemukan di database.</div>';
+      return;
+    }
+
+    const lotCounts = {};
+    const currentLotIndex = {};
+    orderedLabels.forEach(item => {
+      const lotId = item.kd_lot || "N/A";
+      lotCounts[lotId] = (lotCounts[lotId] || 0) + 1;
+    });
+
+    let html = "";
+    orderedLabels.forEach((label, i) => {
+      const lotId = label.kd_lot || "N/A";
+      currentLotIndex[lotId] = (currentLotIndex[lotId] || 0) + 1;
+      const currentPage = currentLotIndex[lotId];
+      const totalPage = lotCounts[lotId];
+
+      const slipText = `${label.slip || ''}${label.order_class || ''}`;
+      const locKdText = `${label.next_supply_addr || ''}`;
+
+      html += `
+      <div class="label-wrapper">
+        <!-- KOLOM 1: SLIP (ORDER) -->
+        <div class="section">
+          <table>
+            <tr>
+              <td colspan="3" style="border:none; vertical-align: middle; padding-left: 0;"><div class="title">SLIP <span style="font-size: 8pt; font-weight: normal;">(order)</span></div></td>
+              <td colspan="3"><span class="lbl">SLIP NO.</span><span class="val">${slipText}</span></td>
+              <td class="box-center"><span class="lbl">LOC.C</span><div class="box-val"></div></td>
+              <td class="box-center"><span class="lbl">MS/SP</span><div class="box-val"></div></td>
+              <td class="box-center"><span class="lbl">HNS</span><div class="box-val"></div></td>
+              <td class="box-center"><span class="lbl">SPNO</span><div class="box-val"></div></td>
+            </tr>
+            <tr>
+              <td colspan="2"><span class="lbl">LOCATION CD</span><div class="val">${locKdText}</div></td>
+              <td colspan="3"><span class="lbl">NAME</span><div class="val" style="height: 10px;"></div></td>
+              <td colspan="2"><span class="lbl">SHIP TO CD</span><div class="val">${label.to_code || ''}</div></td>
+              <td colspan="3"><span class="lbl">FROM SUP ADR</span><div class="val"></div></td>
+            </tr>
+            <tr>
+              <td colspan="4"><span class="lbl">PARTS NO.</span><div class="val">${label.part_no || ''}</div></td>
+              <td colspan="2"><span class="lbl">PARTS COLOR</span><div class="val">${label.color_code || ''}</div></td>
+              <td colspan="2"><span class="lbl">PLAN CODE</span><div class="val">${label.from_code || ''}</div></td>
+              <td colspan="2"><span class="lbl">SUPPLY ADR</span><div class="val">${label.supply_addr || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="6"><span class="lbl">PARTS NAME</span><div class="val" style="font-size:7.5pt">${label.part_name || ''}</div></td>
+              <td colspan="2" class="box-center"><span class="lbl">DC NO</span><div class="box-val">${label.dc_no || ''}</div></td>
+              <td colspan="2" class="box-center"><span class="lbl">RCV TYPE</span><div class="box-val"></div></td>
+            </tr>
+            <tr>
+              <td colspan="4"><span class="lbl">KD LOT NO</span><div class="val">${label.kd_lot || ''}</div></td>
+              <td colspan="3"><span class="lbl">PARTS WEIGHT</span><div class="val"></div></td>
+              <td colspan="3"><span class="lbl">CONTAINER</span><div class="val"></div></td>
+            </tr>
+            <tr>
+              <td colspan="6"><span class="lbl">PRODUCTION SEQ NO</span><div class="val">${label.prod_seq || ''}</div></td>
+              <td colspan="4"><span class="lbl">INV CATEGORY</span><div class="val">${label.inventory_cat || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="4"><span class="lbl">INVOICE NO</span><div class="val"></div></td>
+              <td colspan="3"></td>
+              <td colspan="3"><span class="lbl">SP ORD NO</span><div class="val"></div></td>
+            </tr>
+            <tr>
+              <td colspan="3"><span class="lbl">DATE</span><div class="val">${label.del_date || label.ship_date || ''}</div></td>
+              <td colspan="3"><span class="lbl">TIME</span><div class="val">${label.ship_time || ''}</div></td>
+              <td colspan="4"><span class="lbl">QTY PACKING</span><div class="val">${label.ship_qty || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="4"><span class="lbl">REC DATE</span><div class="val"></div></td>
+              <td colspan="3"><span class="lbl">REC QTY</span><div class="val"></div></td>
+              <td colspan="3"><span class="lbl">QC QTY</span><div class="val"></div></td>
+            </tr>
+            <tr>
+              <td colspan="2"><span class="lbl">EXCISE %</span><div class="val"></div></td>
+              <td colspan="1"></td> 
+              <td colspan="2"><span class="lbl">DUTY</span><div class="val"></div></td>
+              <td colspan="1"></td> 
+              <td colspan="4" rowspan="2" class="box-center"><span class="lbl">APPROVE BY QC</span></td>
+            </tr>
+            <tr>
+              <td colspan="2"><span class="lbl">SALE %</span><div class="val"></div></td>
+              <td colspan="1"></td> 
+              <td colspan="3"><span class="lbl">REMARKS</span><div class="val"></div></td>
+            </tr>
+          </table>
+          <div class="barcode-wrapper"><div class="barcode-box"><svg id="bc1_${i}" class="barcode-svg"></svg></div></div>
+          <div class="footer-brand"><div class="brand-hpm">HPM</div><div class="brand-full">Honda Prospect Motor</div></div>
+        </div>
+
+        <!-- KOLOM 2: RECEIPT -->
+        <div class="section">
+          <table>
+            <tr>
+              <td colspan="4" style="border:none; vertical-align: middle; padding-left: 0;"><div class="title" style="font-size:12pt">RECEIPT</div></td>
+              <td colspan="6"><span class="lbl">SLIP NO.</span><span class="val">${slipText}</span></td>
+            </tr>
+            <tr>
+              <td colspan="3"><span class="lbl">LOCATION CD</span><div class="val">${locKdText}</div></td>
+              <td colspan="3"><span class="lbl">SHIP TO CD</span><div class="val">${label.to_code || ''}</div></td>
+              <td colspan="4" rowspan="1" style="height: 35px; vertical-align: top;"><span class="lbl">SIGN</span></td>
+            </tr>
+            <tr>
+              <td colspan="6"><span class="lbl">PARTS NO.</span><div class="val">${label.part_no || ''}</div></td>
+              <td colspan="2"><span class="lbl">PLANT CODE:</span><div class="val"></div></td>
+              <td colspan="2"><span class="lbl"></span><div class="val">${label.from_code || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="4"><span class="lbl">PART COLOR</span><div class="val">${label.color_code || ''}</div></td>
+              <td colspan="6" style="text-align: left;"><span class="lbl">PARTS NAME</span><div class="val" style="font-size:7.5pt">${label.part_name || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="6"><span class="lbl">KD LOT NO</span><div class="val">${label.kd_lot || ''}</div></td>
+              <td colspan="4"><span class="lbl">PARTS WEIGHT</span><div class="val"></div></td>
+            </tr>
+            <tr>
+              <td colspan="6"><span class="lbl">PRODUCTION SEQ NO</span><div class="val">${label.prod_seq || ''}</div></td>
+              <td colspan="4"><span class="lbl">INV CATEGORY</span><div class="val">${label.inventory_cat || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="3"><span class="lbl">INVOICE NO</span><div class="val"></div></td>
+              <td colspan="7"></td>
+            </tr>
+            <tr>
+              <td colspan="3"><span class="lbl">DATE</span><div class="val">${label.del_date || label.ship_date || ''}</div></td>
+              <td colspan="3"><span class="lbl">TIME</span><div class="val">${label.ship_time || ''}</div></td>
+              <td colspan="4"><span class="lbl">QTY </span><div class="val">${label.ship_qty || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="5"><span class="lbl">REC DATE</span><div class="val"></div></td>
+              <td colspan="5"><span class="lbl">REC QTY</span><div class="val"></div></td>
+            </tr>
+          </table>
+          <div class="barcode-wrapper"><div class="barcode-box"><svg id="bc2_${i}" class="barcode-svg"></svg></div></div>
+          <div class="footer-brand"><div class="brand-hpm">HPM</div><div class="brand-full">TO BE RETURNED TO SUPPLIER</div></div>
+        </div>
+
+        <!-- KOLOM 3: COPY -->
+        <div class="section">
+          <table>
+            <tr>
+              <td colspan="4" style="border:none; vertical-align: middle; padding-left: 0;"><div class="title" style="font-size:12pt">COPY</div></td>
+              <td colspan="6"><span class="lbl">SLIP NO.</span><span class="val">${slipText}</span></td>
+            </tr>
+            <tr>
+              <td colspan="3"><span class="lbl">LOCATION CD</span><div class="val">${locKdText}</div></td>
+              <td colspan="3"><span class="lbl">SHIP TO CD</span><div class="val">${label.to_code || ''}</div></td>
+              <td colspan="4"><span class="lbl">PLAN CODE</span><div class="val">${label.from_code || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="6"><span class="lbl">PARTS NO.</span><div class="val">${label.part_no || ''}</div></td>
+              <td colspan="4"><span class="lbl">PART COLOR</span><div class="val">${label.color_code || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="10"><span class="lbl">PARTS NAME</span><div class="val" style="font-size:7.5pt">${label.part_name || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="4"><span class="lbl">INVOICE NO</span><div class="val"></div></td>
+              <td colspan="6"></td>
+            </tr>
+            <tr>
+              <td colspan="3"><span class="lbl">DATE</span><div class="val">${label.del_date || label.ship_date || ''}</div></td>
+              <td colspan="3"><span class="lbl">TIME</span><div class="val">${label.ship_time || ''}</div></td>
+              <td colspan="4"><span class="lbl">QTY </span><div class="val">${label.ship_qty || ''}</div></td>
+            </tr>
+            <tr>
+              <td colspan="5"><span class="lbl">REC DATE</span><div class="val"></div></td>
+              <td colspan="5"><span class="lbl">REC QTY</span><div class="val"></div></td>
+            </tr>
+          </table>
+          <div class="barcode-wrapper"><div class="barcode-box"><svg id="bc3_${i}" class="barcode-svg"></svg></div></div>
+          <div class="qr-container">
+            <canvas id="qr_${i}"></canvas>
+            <div style="font-size: 7.5pt; font-weight: bold; margin-top: 1px;">PAGE ${currentPage} / ${totalPage}</div>
+          </div>
+          <div class="footer-brand"><div class="brand-hpm">HPM</div><div class="brand-full">SUPPLIER</div></div>
+        </div>
+      </div>`;
+    });
+
+    container.innerHTML = html;
+
+    orderedLabels.forEach((label, idx) => {
+      const valBatang = label.barcode_value || "";
+      const valQR = label.qr_value || label.barcode_value || "";
+      const teksBawah = `${label.slip || ''}${label.order_class || ''}`;
+
+      const bcOptions = { format: "CODE128", height: 30, width: 1.5, displayValue: true, text: teksBawah, fontSize: 10, margin: 0 };
+
+      ["bc1_", "bc2_", "bc3_"].forEach(p => {
+        const el = document.getElementById(p + idx);
+        if (el && valBatang) {
+          try { JsBarcode(el, valBatang, bcOptions); } catch (e) { console.error(e); }
+        }
+      });
+
+      const qrEl = document.getElementById('qr_' + idx);
+      if (qrEl && valQR) {
+        new QRious({ element: qrEl, value: valQR, size: 65, level: 'M' });
+      }
+    });
+  }
+
+  window.onload = initPrintSlip;
+</script>
+</body>
+</html>

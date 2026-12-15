@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume Daily - HPM System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #e2e8f0; padding: 7px 5px; text-align: center; font-size: 11px; min-width: 36px; }
+    .sticky-col { position: sticky; left: 0; background: #fff; z-index: 10; min-width: 170px; text-align: left; padding-left: 12px; border-right: 2px solid #cbd5e1; }
+    .sticky-col-header { z-index: 20; background: #0f172a !important; color: white; }
+    .bg-holiday { background-color: #fef2f2; color: #dc2626; }
+    .qty-cell { font-weight: 700; color: #1d4ed8; background-color: #eff6ff; }
+  </style>
+</head>
+<body class="bg-slate-100 p-4 md:p-6 text-slate-800">
+
+  <div class="max-w-full mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <!-- Toolbar -->
+    <div class="p-5 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-4 items-end justify-between">
+      <div class="flex flex-wrap gap-3 items-end">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pilih Periode Bulan</label>
+          <input type="month" id="monthInput" class="border border-slate-300 bg-white rounded-lg px-3.5 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <button onclick="fetchResumeData()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-2">
+          <i class="fas fa-filter"></i> TAMPILKAN DATA
+        </button>
+        <button onclick="printResume()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-2">
+          <i class="fas fa-print"></i> CETAK A4 LANDSCAPE
+        </button>
+      </div>
+      <div id="loadingStatus" class="hidden text-xs text-blue-600 font-bold animate-pulse">
+        <i class="fas fa-spinner fa-spin mr-1"></i> Memproses matriks bulanan...
+      </div>
+    </div>
+
+    <!-- Matrix Table -->
+    <div id="printTable" class="overflow-x-auto overflow-y-auto max-h-[75vh]">
+      <table id="matrixTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody">
+          <tr><td class="py-20 text-slate-400 text-sm">Silakan pilih bulan dan klik <b>Tampilkan Data</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    window.onload = () => {
+      const now = new Date();
+      document.getElementById('monthInput').value = now.toISOString().slice(0, 7);
+    };
+
+    let totalDays = 0;
+
+    async function fetchResumeData() {
+      if (!db) return alert("Konfigurasi Supabase di config.js belum diisi!");
+      const monthVal = document.getElementById('monthInput').value;
+      if (!monthVal) return;
+
+      const [year, month] = monthVal.split('-').map(Number);
+      totalDays = new Date(year, month, 0).getDate();
+      
+      const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+      const endDate = `${year}-${String(month).padStart(2, '0')}-${String(totalDays).padStart(2, '0')}`;
+
+      document.getElementById('loadingStatus').classList.remove('hidden');
+      generateHeader(year, month);
+
+      const { data, error } = await db
+        .from('hpm_weekly')
+        .select('part_number, part_description, effective_date, effective_qty')
+        .gte('effective_date', startDate)
+        .lte('effective_date', endDate);
+
+      document.getElementById('loadingStatus').classList.add('hidden');
+      if (error) return alert("Gagal mengambil data Resume: " + error.message);
+
+      const resume = {};
+      (data || []).forEach(row => {
+        if (!row.part_number || !row.effective_date) return;
+        const dayNum = parseInt(row.effective_date.split('-')[2], 10);
+        const qty = Number(row.effective_qty) || 0;
+
+        if (!resume[row.part_number]) {
+          resume[row.part_number] = { name: row.part_description || '', daily: {} };
+        }
+        resume[row.part_number].daily[dayNum] = (resume[row.part_number].daily[dayNum] || 0) + qty;
+      });
+
+      renderTable(resume);
+    }
+
+    function generateHeader(year, month) {
+      let html = `<tr class="bg-slate-900 text-white">
+        <th class="sticky-col sticky-col-header" rowspan="2">Part Number</th>
+        <th colspan="${totalDays + 1}" class="py-2 text-xs tracking-wider uppercase">Tanggal Delivery</th>
+      </tr><tr class="bg-slate-800 text-slate-200">`;
+
+      for (let i = 1; i <= totalDays; i++) {
+        const date = new Date(year, month - 1, i);
+        const isHoliday = (date.getDay() === 0 || date.getDay() === 6);
+        html += `<th class="${isHoliday ? 'bg-holiday font-extrabold' : ''}">${i}</th>`;
+      }
+      
+      html += `<th class="bg-slate-950 text-white font-bold">TOTAL</th></tr>`;
+      document.getElementById('tableHead').innerHTML = html;
+    }
+
+    function renderTable(data) {
+      const tbody = document.getElementById('tableBody');
+      let html = "";
+      
+      const partNos = Object.keys(data).sort();
+      if (partNos.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${totalDays + 2}" class="py-20 text-rose-500 font-semibold text-center text-sm">Data tidak ditemukan untuk bulan ini.</td></tr>`;
+        return;
+      }
+
+      partNos.forEach(partNo => {
+        html += `<tr class="hover:bg-slate-50"><td class="sticky-col font-bold text-slate-800" title="${data[partNo].name}">${partNo}</td>`;
+        let rowTotal = 0;
+
+        for (let i = 1; i <= totalDays; i++) {
+          const qty = data[partNo].daily[i] || 0;
+          rowTotal += Number(qty);
+          html += `<td class="${qty ? 'qty-cell' : 'text-slate-300'}">${qty || ""}</td>`;
+        }
+
+        html += `<td class="bg-slate-100 font-extrabold text-slate-900 border-l-2 border-slate-300">${rowTotal.toLocaleString('id-ID')}</td></tr>`;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    function printResume() {
+      const month = document.getElementById("monthInput").value;
+      window.open("PrintResume.html?month=" + month, "_blank");
+    }
+  </script>
+</body>
+</html>
