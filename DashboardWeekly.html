@@ -29,10 +29,17 @@
     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
         <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span id="modeWeeklyBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+              MODE: PLANT 2 / REGULAR
+            </span>
+          </div>
           <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
             <i class="fas fa-calendar-week text-sky-600"></i> Import Master Data Weekly (Excel Customer Utuh)
           </h2>
-          <p class="text-xs text-slate-500 mt-0.5">Upload langsung file Excel Weekly asli dari HPM tanpa perlu hapus kop surat <code class="bg-slate-100 px-1 rounded">FM.OD.PL-40</code> atau baris kuning.</p>
+          <p id="modeWeeklyDesc" class="text-xs text-slate-500 mt-0.5">
+            Upload langsung file Excel Weekly asli dari HPM tanpa perlu hapus kop surat <code class="bg-slate-100 px-1 rounded">FM.OD.PL-40</code> atau baris kuning.
+          </p>
         </div>
         <span id="totalBadge" class="text-xs font-bold bg-sky-50 text-sky-700 px-3 py-1.5 rounded-lg border border-sky-200">
           0 Baris Jadwal
@@ -93,6 +100,20 @@
     function showLoading(txt) { document.getElementById('loading').classList.remove('hidden'); document.getElementById('statusTxt').innerText = txt; }
     function hideLoading() { document.getElementById('loading').classList.add('hidden'); }
 
+    function isAlozMode() {
+      return (localStorage.getItem('hpm_active_mode') || 'PLANT2') === 'ALOZ_BLSI';
+    }
+
+    function applyModeHeader() {
+      const badge = document.getElementById('modeWeeklyBadge');
+      const desc = document.getElementById('modeWeeklyDesc');
+      if (isAlozMode()) {
+        badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.textContent = 'MODE: ALOZ / BLSI (AUTO GENERATE SLIP & PCC)';
+        desc.innerHTML = 'Upload Excel Weekly ALOZ/BLSI (24 kolom) — sistem otomatis menyimpan jadwal ke <code class="bg-slate-100 px-1 rounded">hpm_weekly_aloz</code> sekaligus memecah data <b>SLIP</b> & <b>Kartu PCC</b> siap cetak.';
+      }
+    }
+
     function parseExcelDateToISO(val) {
       if (val === null || val === undefined || val === "") return null;
       if (typeof val === "number") {
@@ -117,7 +138,23 @@
         const mm = String(totalMinutes % 60).padStart(2, '0');
         return `${hh}:${mm}`;
       }
-      return val.toString().trim();
+      const str = val.toString().trim();
+      // Handle format angka jam HPM seperti 83000 -> 08:30 atau 143000 -> 14:30
+      if (/^\d{5,6}$/.test(str)) {
+        const padded = str.padStart(6, '0');
+        return `${padded.substring(0, 2)}:${padded.substring(2, 4)}`;
+      }
+      return str;
+    }
+
+    function formatDateDDMMYY(isoDate) {
+      if (!isoDate || isoDate.length < 10) return "";
+      return `${isoDate.substring(8, 10)}/${isoDate.substring(5, 7)}/${isoDate.substring(2, 4)}`;
+    }
+
+    function formatDateDDMM(isoDate) {
+      if (!isoDate || isoDate.length < 10) return "";
+      return `${isoDate.substring(8, 10)}-${isoDate.substring(5, 7)}`;
     }
 
     async function loadWeeklyTable() {
@@ -160,13 +197,14 @@
       document.getElementById('weeklyBody').innerHTML = bHtml || '<tr><td colspan="18" class="p-8 text-center text-slate-400">Belum ada data Weekly. Silakan upload file Excel customer.</td></tr>';
     }
 
+    applyModeHeader();
     loadWeeklyTable();
 
     function uploadExcel() {
       if (!db) return alert("Konfigurasi Supabase di config.js belum diisi!");
       const file = document.getElementById('excelFile').files[0];
       if (!file) return alert("Pilih file Excel terlebih dahulu!");
-      
+
       showLoading("Membaca File Excel Customer...");
       const reader = new FileReader();
       reader.onload = async function(e) {
@@ -175,9 +213,29 @@
           const workbook = XLSX.read(data, { type: 'array' });
           const firstSheetName = workbook.SheetNames[0];
           const worksheet = workbook.Sheets[firstSheetName];
-          
+
           const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+          // Deteksi otomatis apakah format 24 kolom (ada kolom Adjustment Slip No di index 9 & Supply Address di index 18)
+          let is24ColFormat = false;
+          for (let h = 0; h < Math.min(rawRows.length, 15); h++) {
+            const rowStr = (rawRows[h] || []).join(" ").toUpperCase();
+            if (rowStr.includes("SUPPLY ADDRESS") || rowStr.includes("QUANTITY PER CONTAINER") || rowStr.includes("ADJUSTMENT SLIP")) {
+              is24ColFormat = true;
+              break;
+            }
+          }
+
+          // Ambil Master Part aktif untuk fallback SNP / Supply Address jika di Excel kosong
+          const masterMap = new Map();
+          const { data: masterParts } = await db.from('hpm_master_part').select('*');
+          (masterParts || []).forEach(mp => {
+            if (mp.part_no) masterMap.set(mp.part_no.trim(), mp);
+          });
+
           const validRecords = [];
+          const generatedSlips = [];
+          const generatedPccs = [];
 
           for (let i = 0; i < rawRows.length; i++) {
             const row = rawRows[i];
@@ -188,38 +246,141 @@
             if (!colA || !colF || !colI) continue;
             if (colA.toUpperCase().includes("PLAN CODE") || colA.toUpperCase().includes("CALCULATION") || colA.toUpperCase().includes("HONDA")) continue;
 
-            const delDateISO = parseExcelDateToISO(row[9]);
-            const adjDateISO = parseExcelDateToISO(row[10]);
+            // Mapping indeks kolom sesuai format 24 kolom (ALOZ/BLSI) vs 18 kolom (Plant 2)
+            const adjSlipNo = is24ColFormat ? (row[9] || "").toString().trim() : "";
+            const effectiveSlipNo = adjSlipNo || colI;
+
+            const idxDelDate = is24ColFormat ? 10 : 9;
+            const idxAdjDate = is24ColFormat ? 11 : 10;
+            const idxDelTime = is24ColFormat ? 12 : 11;
+            const idxAdjTime = is24ColFormat ? 13 : 12;
+            const idxDelQty  = is24ColFormat ? 14 : 13;
+            const idxAdjQty  = is24ColFormat ? 15 : 14;
+            const idxInvCat  = is24ColFormat ? 16 : 15;
+
+            const delDateISO = parseExcelDateToISO(row[idxDelDate]);
+            const adjDateISO = parseExcelDateToISO(row[idxAdjDate]);
             const effectiveDate = adjDateISO || delDateISO;
 
-            const delQty = parseInt(row[13], 10) || 0;
-            const hasAdjQty = row[14] !== "" && row[14] !== null && !isNaN(parseInt(row[14], 10));
-            const adjQty = hasAdjQty ? parseInt(row[14], 10) : null;
+            const delTime = formatExcelTime(row[idxDelTime]);
+            const adjTime = formatExcelTime(row[idxAdjTime]);
+            const effectiveTime = adjTime || delTime;
+
+            const delQty = parseInt(row[idxDelQty], 10) || 0;
+            const hasAdjQty = row[idxAdjQty] !== "" && row[idxAdjQty] !== null && !isNaN(parseInt(row[idxAdjQty], 10));
+            const adjQty = hasAdjQty ? parseInt(row[idxAdjQty], 10) : null;
             const effectiveQty = hasAdjQty ? adjQty : delQty;
 
+            const invCat = (row[idxInvCat] || "").toString().trim();
+            const supplyAddress = is24ColFormat ? (row[17] || "").toString().trim() : "";
+            const kdLotFrom = is24ColFormat
+              ? ((row[19] || "").toString().trim() || (row[18] || "").toString().trim())
+              : (row[16] || "").toString().trim();
+            const qtyPerContainerRaw = is24ColFormat ? (parseInt(row[20], 10) || 0) : 0;
+            const validDateRaw = is24ColFormat ? (row[21] || "").toString().trim() : "";
+            const kdLotTo = is24ColFormat
+              ? ((row[23] || "").toString().trim() || (row[22] || "").toString().trim())
+              : (row[17] || "").toString().trim();
+
+            const locFrom = (row[1] || "").toString().trim();
+            const locTo   = (row[2] || "").toString().trim();
+            const shipTo  = (row[3] || "").toString().trim();
+            const dest    = (row[4] || "").toString().trim();
+            const color   = (row[6] || "").toString().trim();
+            const desc    = (row[7] || "").toString().trim();
+
             validRecords.push({
-              unique_key: `${colI}|${colF}`,
+              unique_key: `${effectiveSlipNo}|${colF}`,
               plan_code: colA,
-              location_code_from: (row[1] || "").toString().trim(),
-              location_code_to: (row[2] || "").toString().trim(),
-              ship_to_code: (row[3] || "").toString().trim(),
-              destination: (row[4] || "").toString().trim(),
+              location_code_from: locFrom,
+              location_code_to: locTo,
+              ship_to_code: shipTo,
+              destination: dest,
               part_number: colF,
-              part_color_code: (row[6] || "").toString().trim(),
-              part_description: (row[7] || "").toString().trim(),
-              slip_no: colI,
-              delivery_ship_date: delDateISO || (row[9] || "").toString().trim(),
-              adj_delivery_ship_date: adjDateISO || (row[10] || "").toString().trim(),
-              delivery_ship_time: formatExcelTime(row[11]),
-              adj_delivery_ship_time: formatExcelTime(row[12]),
+              part_color_code: color,
+              part_description: desc,
+              slip_no: effectiveSlipNo,
+              delivery_ship_date: delDateISO || (row[idxDelDate] || "").toString().trim(),
+              adj_delivery_ship_date: adjDateISO || (row[idxAdjDate] || "").toString().trim(),
+              delivery_ship_time: delTime,
+              adj_delivery_ship_time: adjTime,
               delivery_qty: delQty,
               adj_delivery_qty: adjQty,
-              inventory_category: (row[15] || "").toString().trim(),
-              kd_lot_number: (row[16] || "").toString().trim(),
-              kd_lot_no_to: (row[17] || "").toString().trim(),
+              inventory_category: invCat,
+              kd_lot_number: kdLotFrom,
+              kd_lot_no_to: kdLotTo,
               effective_date: effectiveDate,
               effective_qty: effectiveQty
             });
+
+            // =========================================================================
+            // KHUSUS MODE ALOZ / BLSI: OTOMATIS BENTUK DATA SLIP & PECAH KARTU PCC
+            // =========================================================================
+            if (isAlozMode() && effectiveQty > 0) {
+              const mp = masterMap.get(colF) || {};
+              const snp = qtyPerContainerRaw || parseInt(mp.snp || mp.qty_per_box || 0, 10) || effectiveQty;
+              const finalSupplyAddr = supplyAddress || mp.supply_addr || "";
+              const validDateClean = validDateRaw.replace(/[^0-9]/g, "") || (effectiveDate ? effectiveDate.replace(/-/g, "") : "");
+              const seqAwal = validDateClean ? `${validDateClean}0010` : "";
+              const seqAkhir = validDateClean ? `${validDateClean}0020` : "";
+
+              // 1. Bentuk 1 Dokumen SLIP
+              generatedSlips.push({
+                slip_no: `${effectiveSlipNo} - 00`,
+                location_cd: locFrom,
+                ship_to_cd: shipTo,
+                plan_code: colA,
+                supply_adr: finalSupplyAddr,
+                parts_no: colF,
+                parts_color: color,
+                parts_name: desc,
+                kd_lot_no: kdLotFrom,
+                production_seq_no: seqAwal,
+                inv_category: invCat,
+                delivery_date: effectiveDate,
+                date_str: formatDateDDMMYY(effectiveDate),
+                time_str: effectiveTime,
+                qty: effectiveQty,
+                source_mode: 'ALOZ_BLSI'
+              });
+
+              // 2. Pecah menjadi N Kartu PCC (Qty ÷ Qty Per Container)
+              const totalCards = Math.max(1, Math.ceil(effectiveQty / snp));
+              const halfCards = Math.ceil(totalCards / 2);
+
+              for (let c = 1; c <= totalCards; c++) {
+                const isSecondHalf = Boolean(kdLotTo) && c > halfCards;
+                const cardLotNo = isSecondHalf ? kdLotTo : kdLotFrom;
+                const cardSeqNo = isSecondHalf ? seqAkhir : seqAwal;
+                const cardSeqStr = String(c).padStart(5, '0');
+                const cardQtyStr = String(snp).padStart(6, '0');
+                const barcode23 = `${effectiveSlipNo}${cardSeqStr}${cardQtyStr}`;
+
+                generatedPccs.push({
+                  barcode: barcode23,
+                  slip_no: effectiveSlipNo,
+                  card_no: c,
+                  total_cards: totalCards,
+                  from_loc: locFrom,
+                  to_loc: `${locTo} - ${shipTo}`,
+                  supply_address: finalSupplyAddr,
+                  ms_id: 'LOGKDEXPORT',
+                  inventory_category: invCat,
+                  parts_no: colF,
+                  parts_name: desc,
+                  part_color_code: color,
+                  ps_code: colA,
+                  order_class: '1',
+                  production_seq_no: cardSeqNo,
+                  kd_lot_no: cardLotNo,
+                  ship_qty: snp,
+                  delivery_date: effectiveDate,
+                  date_str: formatDateDDMM(effectiveDate),
+                  time_str: effectiveTime,
+                  source_mode: 'ALOZ_BLSI'
+                });
+              }
+            }
           }
 
           if (validRecords.length === 0) {
@@ -231,15 +392,35 @@
           validRecords.forEach(item => uniqueMap.set(item.unique_key, item));
           const finalRows = Array.from(uniqueMap.values());
 
-          showLoading(`Menyimpan ${finalRows.length} Baris ke Supabase...`);
+          showLoading(`Menyimpan ${finalRows.length} Baris Jadwal Weekly...`);
           const { error } = await db
             .from('hpm_weekly')
             .upsert(finalRows, { onConflict: 'unique_key' });
 
-          hideLoading();
           if (error) throw error;
 
-          alert(`✅ Upload berhasil!\n\nTotal Data Diproses: ${finalRows.length} Baris.`);
+          // Jika mode ALOZ/BLSI, simpan juga SLIP & PCC hasil pecahan otomatis
+          if (isAlozMode() && generatedSlips.length > 0) {
+            showLoading(`Menyimpan ${generatedSlips.length} SLIP & ${generatedPccs.length} Kartu PCC ALOZ/BLSI...`);
+
+            const { error: errSlip } = await db
+              .from('hpm_data_slip')
+              .upsert(generatedSlips, { onConflict: 'slip_no' });
+            if (errSlip) console.warn("Info upsert SLIP:", errSlip.message);
+
+            const { error: errPcc } = await db
+              .from('hpm_data_label')
+              .upsert(generatedPccs, { onConflict: 'barcode' });
+            if (errPcc) console.warn("Info upsert PCC:", errPcc.message);
+          }
+
+          hideLoading();
+          if (isAlozMode()) {
+            alert(`✅ Upload Weekly ALOZ / BLSI Berhasil!\n\n• Jadwal Weekly: ${finalRows.length} baris\n• Dokumen SLIP Siap Cetak: ${generatedSlips.length} slip\n• Kartu PCC Terpecah Otomatis: ${generatedPccs.length} kartu`);
+          } else {
+            alert(`✅ Upload berhasil!\n\nTotal Data Diproses: ${finalRows.length} Baris.`);
+          }
+
           document.getElementById('excelFile').value = "";
           loadWeeklyTable();
         } catch (err) {
