@@ -202,7 +202,9 @@ function parseTxtSlip(txtContent) {
   }
   return parsedRows;
 }
-// Helper otomatis memilih nama tabel sesuai jalur yang dipilih di index.html
+// =========================================================================
+// AUTO-ROUTER DATABASE: OTOMATIS BELOKKAN KE TABEL _ALOZ SAAT MODE ALOZ_BLSI
+// =========================================================================
 function getHpmTable(baseTable) {
   const mode = localStorage.getItem('hpm_active_mode') || 'PLANT2';
   if (mode === 'ALOZ_BLSI') {
@@ -215,4 +217,11 @@ function getHpmTable(baseTable) {
     return mapAloz[baseTable] || baseTable;
   }
   return baseTable;
+}
+
+if (typeof db !== 'undefined' && db && typeof db.from === 'function') {
+  const originalFrom = db.from.bind(db);
+  db.from = function(tableName) {
+    return originalFrom(getHpmTable(tableName));
+  };
 }
