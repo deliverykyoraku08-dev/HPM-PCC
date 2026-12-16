@@ -142,10 +142,11 @@
   </footer>
 
   <script>
-    function pilihJalur(mode, targetUrl) {
-      localStorage.setItem('hpm_active_mode', mode);
-      window.location.href = targetUrl;
-    }
+    function pilihJalur(mode) {
+  localStorage.setItem('hpm_active_mode', mode);
+  window.location.href = 'welcome.html';
+}
+
 
     function updateClock() {
       const el = document.getElementById('clockBadge');
