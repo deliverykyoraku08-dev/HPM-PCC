@@ -147,12 +147,12 @@
     async function loadStats() {
       if (!db) return;
       try {
-        const [pcc, slip, weekly, part] = await Promise.all([
-          db.from('hpm_data_label').select('*', { count: 'exact', head: true }),
-          db.from('hpm_data_slip').select('*', { count: 'exact', head: true }),
-          db.from('hpm_weekly').select('*', { count: 'exact', head: true }),
-          db.from('hpm_master_part').select('*', { count: 'exact', head: true })
-        ]);
+       const [pcc, slip, weekly, part] = await Promise.all([
+  db.from(getHpmTable('hpm_data_label')).select('*', { count: 'exact', head: true }),
+  db.from(getHpmTable('hpm_data_slip')).select('*', { count: 'exact', head: true }),
+  db.from(getHpmTable('hpm_weekly')).select('*', { count: 'exact', head: true }),
+  db.from('hpm_master_part').select('*', { count: 'exact', head: true }) // Master Part tetap dipakai bersama
+]);
         document.getElementById('statPcc').innerText = (pcc.count ?? 0).toLocaleString('id-ID');
         document.getElementById('statSlip').innerText = (slip.count ?? 0).toLocaleString('id-ID');
         document.getElementById('statWeekly').innerText = (weekly.count ?? 0).toLocaleString('id-ID');
