@@ -1,137 +1,163 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome - HPM Label System</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HPM Delivery Control — Pilih Jalur Operasional</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
   </style>
 </head>
-<body class="bg-slate-100 p-6 md:p-8">
+<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
 
-  <div class="max-w-7xl mx-auto space-y-6">
-    <!-- Hero Banner with original background -->
-    <div class="relative rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-slate-900 min-h-[220px] flex items-center">
-      <img src="https://jajaleun.com/cektruck/background1.jpg" alt="Background" class="absolute inset-0 w-full h-full object-cover opacity-35">
-      <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-transparent"></div>
-      <div class="relative z-10 p-8 md:p-10 max-w-2xl">
-        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/20 border border-red-500/30 text-red-300 text-xs font-semibold mb-3">
-          <i class="fas fa-bolt"></i> Supabase + Vercel Cloud Edition
-        </span>
-        <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
-          Selamat Datang, Sahabat KBI – HPM
-        </h1>
-        <p class="text-slate-300 text-sm mt-2 leading-relaxed">
-          Sistem terintegrasi untuk import jadwal Weekly HPM, manajemen label PCC & SLIP, serta rekap pengiriman harian secara real-time.
-        </p>
+  <!-- Top Bar -->
+  <header class="w-full bg-white border-b border-slate-200/80 px-6 py-4">
+    <div class="max-w-5xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-600 text-white font-extrabold flex items-center justify-center shadow-sm">
+          HPM
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900 leading-tight">HPM Delivery Control System</h1>
+          <p class="text-xs text-slate-500">PT Kyoraku Blowmolding Indonesia • PPIC & Warehouse</p>
+        </div>
       </div>
+      <span id="clockBadge" class="hidden sm:inline-block text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></span>
+    </div>
+  </header>
+
+  <!-- Main Selection Portal -->
+  <main class="max-w-5xl w-full mx-auto px-6 py-12">
+    <div class="text-center max-w-2xl mx-auto mb-10">
+      <span class="inline-block text-xs font-bold uppercase tracking-wider text-red-600 bg-red-50 border border-red-100 px-3 py-1 rounded-full mb-3">
+        Pilih Jalur Delivery
+      </span>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+        Silakan pilih jalur operasional
+      </h2>
+      <p class="text-sm text-slate-500 mt-2">
+        Menu dan format cetak tetap sama—pilih sesuai kebutuhan alur input data hari ini.
+      </p>
     </div>
 
-    <!-- Live Stats Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-        <div>
-          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Data PCC</p>
-          <h3 id="statPcc" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
-        </div>
-        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
-          <i class="fas fa-tags"></i>
-        </div>
-      </div>
+    <!-- 2 Mode Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+      <!-- Card 1: Plant 2 / Regular -->
+      <button onclick="pilihJalur('PLANT2')"
+        class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
         <div>
-          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Data SLIP</p>
-          <h3 id="statSlip" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
-        </div>
-        <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
-          <i class="fas fa-file-invoice"></i>
-        </div>
-      </div>
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+              </svg>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700">
+              FULL WORKFLOW
+            </span>
+          </div>
 
-      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-        <div>
-          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Jadwal Weekly</p>
-          <h3 id="statWeekly" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
-        </div>
-        <div class="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl">
-          <i class="fas fa-calendar-week"></i>
-        </div>
-      </div>
+          <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">
+            Plant 2 / Regular
+          </h3>
+          <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+            Alur lengkap pengiriman Plant 2: upload file TXT (PCC & SLIP) dari customer, sinkronisasi jadwal Weekly, dan cetak dokumen PCC maupun SLIP.
+          </p>
 
-      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+          <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+              <span>Upload TXT PCC & SLIP Customer</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+              <span>Upload & Monitoring Jadwal Weekly</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+              <span>Cetak Kartu PCC & Dokumen SLIP</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-blue-600">
+          <span>Masuk ke Menu Plant 2</span>
+          <span class="group-hover:translate-x-1 transition-transform">→</span>
+        </div>
+      </button>
+
+      <!-- Card 2: ALOZ / BLSI -->
+      <button onclick="pilihJalur('ALOZ_BLSI')"
+        class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
         <div>
-          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Master Part</p>
-          <h3 id="statPart" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700">
+              WEEKLY ONLY
+            </span>
+          </div>
+
+          <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-emerald-600 transition-colors">
+            ALOZ / BLSI
+          </h3>
+          <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+            Data TXT PCC & SLIP customer sudah masuk otomatis bersama data Plant—cukup langsung upload jadwal Weekly saja lalu cetak PCC & SLIP seperti biasa.
+          </p>
+
+          <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              <span>Langsung Upload File Weekly (Tanpa Upload TXT Ulang)</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              <span>Otomatis Terhubung dengan Data PCC & SLIP yang Ada</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              <span>Menu Cetak PCC & SLIP Sama Persis</span>
+            </li>
+          </ul>
         </div>
-        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
-          <i class="fas fa-cubes"></i>
+
+        <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-emerald-600">
+          <span>Masuk ke Menu ALOZ / BLSI</span>
+          <span class="group-hover:translate-x-1 transition-transform">→</span>
         </div>
-      </div>
+      </button>
+
     </div>
+  </main>
 
-    <!-- Quick Navigation Grid -->
-    <div>
-      <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">Akses Cepat Modul</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <a href="DashboardWeekly.html" class="group bg-white p-5 rounded-xl border border-slate-200 hover:border-sky-400 hover:shadow-md transition flex items-start gap-4">
-          <div class="w-11 h-11 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center text-lg group-hover:scale-110 transition">
-            <i class="fas fa-file-excel"></i>
-          </div>
-          <div>
-            <h3 class="font-bold text-slate-800 text-sm">Upload Weekly Customer</h3>
-            <p class="text-xs text-slate-500 mt-1">Upload langsung file Excel Weekly utuh tanpa hapus kop surat.</p>
-          </div>
-        </a>
-
-        <a href="PrintPCC.html" class="group bg-white p-5 rounded-xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition flex items-start gap-4">
-          <div class="w-11 h-11 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-lg group-hover:scale-110 transition">
-            <i class="fas fa-print"></i>
-          </div>
-          <div>
-            <h3 class="font-bold text-slate-800 text-sm">Printing Center PCC</h3>
-            <p class="text-xs text-slate-500 mt-1">Filter tanggal & part number lalu cetak kartu PCC A4.</p>
-          </div>
-        </a>
-
-        <a href="PrintSLIP.html" class="group bg-white p-5 rounded-xl border border-slate-200 hover:border-rose-400 hover:shadow-md transition flex items-start gap-4">
-          <div class="w-11 h-11 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center text-lg group-hover:scale-110 transition">
-            <i class="fas fa-receipt"></i>
-          </div>
-          <div>
-            <h3 class="font-bold text-slate-800 text-sm">Printing Center SLIP</h3>
-            <p class="text-xs text-slate-500 mt-1">Cetak dokumen 3-rangkap (Order, Receipt, Copy) A4 Landscape.</p>
-          </div>
-        </a>
-      </div>
-    </div>
-  </div>
+  <!-- Footer -->
+  <footer class="w-full py-5 text-center text-xs text-slate-400">
+    HPM Label & Delivery Control System • Terhubung ke Supabase Cloud
+  </footer>
 
   <script>
-    async function loadStats() {
-      if (!db) return;
-      try {
-        const [pcc, slip, weekly, part] = await Promise.all([
-          db.from('hpm_data_label').select('*', { count: 'exact', head: true }),
-          db.from('hpm_data_slip').select('*', { count: 'exact', head: true }),
-          db.from('hpm_weekly').select('*', { count: 'exact', head: true }),
-          db.from('hpm_master_part').select('*', { count: 'exact', head: true })
-        ]);
-        document.getElementById('statPcc').innerText = (pcc.count ?? 0).toLocaleString('id-ID');
-        document.getElementById('statSlip').innerText = (slip.count ?? 0).toLocaleString('id-ID');
-        document.getElementById('statWeekly').innerText = (weekly.count ?? 0).toLocaleString('id-ID');
-        document.getElementById('statPart').innerText = (part.count ?? 0).toLocaleString('id-ID');
-      } catch (e) {
-        console.error(e);
-      }
+    function pilihJalur(mode) {
+      sessionStorage.setItem('hpm_active_mode', mode);
+      window.location.href = 'index.html';
     }
-    window.addEventListener('DOMContentLoaded', loadStats);
+
+    function updateClock() {
+      const el = document.getElementById('clockBadge');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toLocaleDateString('id-ID', {
+        weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+    updateClock();
+    setInterval(updateClock, 30000);
   </script>
 </body>
 </html>
