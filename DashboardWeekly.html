@@ -236,7 +236,6 @@
           const validRecords = [];
           const generatedSlips = [];
           const generatedPccs = [];
-          const slipNumbersProcessed = new Set();
           let skippedForecast = 0;
 
           for (let i = 0; i < rawRows.length; i++) {
@@ -322,7 +321,6 @@
             // KHUSUS MODE ALOZ / BLSI: MAPPING 100% SESUAI KOLOM PrintSLIP & PrintPCC
             // =========================================================================
             if (isAlozMode() && effectiveQty > 0) {
-              slipNumbersProcessed.add(effectiveSlipNo);
               const mp = masterMap.get(colF) || {};
               const snp = qtyPerContainerRaw || parseInt(mp.snp || mp.qty_per_box || 0, 10) || effectiveQty;
               const finalSupplyAddr = supplyAddress || mp.supply_addr || "";
@@ -333,8 +331,9 @@
               const dateDash = formatDateDDMM(effectiveDate);
               const slipBarcode23 = `${effectiveSlipNo}00001${String(effectiveQty).padStart(6, '0')}`;
 
-              // 1. Data Dokumen SLIP (sesuai kolom PrintSLIP.html)
+              // 1. Data Dokumen SLIP (lengkap dengan unique_key)
               generatedSlips.push({
+                unique_key: `${effectiveSlipNo}|${colF}`,
                 slip: effectiveSlipNo,
                 order_class: ' - 00',
                 next_supply_addr: locFrom,
@@ -355,7 +354,7 @@
                 qr_value: slipBarcode23
               });
 
-              // 2. Pecah menjadi N Kartu PCC (sesuai kolom PrintPCC.html)
+              // 2. Pecah menjadi N Kartu PCC (lengkap dengan unique_key = barcode23)
               const totalCards = Math.max(1, Math.ceil(effectiveQty / snp));
               const halfCards = Math.ceil(totalCards / 2);
 
@@ -369,6 +368,7 @@
                 const barcodeVisual = `${effectiveSlipNo} - ${cardSeqStr} - ${cardQtyStr}`;
 
                 generatedPccs.push({
+                  unique_key: barcode23,
                   from_code: locFrom,
                   to_code: `${locTo} - ${shipTo}`,
                   supply_addr: finalSupplyAddr,
@@ -413,18 +413,22 @@
           if (isAlozMode() && generatedSlips.length > 0) {
             showLoading(`Menyimpan ${generatedSlips.length} SLIP & ${generatedPccs.length} Kartu PCC ALOZ/BLSI...`);
 
-            const slipList = Array.from(slipNumbersProcessed);
-            // Bersihkan data SLIP & PCC lama untuk nomor slip yang di-upload ulang agar tidak duplikat
-            await db.from('hpm_data_slip').delete().in('slip', slipList);
+            const uniqueSlipsMap = new Map();
+            generatedSlips.forEach(s => uniqueSlipsMap.set(s.unique_key, s));
+            const finalSlips = Array.from(uniqueSlipsMap.values());
 
-            for (const sNo of slipList) {
-              await db.from('hpm_data_label').delete().like('barcode_value', `${sNo}%`);
-            }
+            const uniquePccsMap = new Map();
+            generatedPccs.forEach(p => uniquePccsMap.set(p.unique_key, p));
+            const finalPccs = Array.from(uniquePccsMap.values());
 
-            const { error: errSlip } = await db.from('hpm_data_slip').insert(generatedSlips);
+            const { error: errSlip } = await db
+              .from('hpm_data_slip')
+              .upsert(finalSlips, { onConflict: 'unique_key' });
             if (errSlip) throw new Error("Gagal simpan SLIP: " + errSlip.message);
 
-            const { error: errPcc } = await db.from('hpm_data_label').insert(generatedPccs);
+            const { error: errPcc } = await db
+              .from('hpm_data_label')
+              .upsert(finalPccs, { onConflict: 'unique_key' });
             if (errPcc) throw new Error("Gagal simpan PCC: " + errPcc.message);
           }
 
