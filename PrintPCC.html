@@ -2,239 +2,674 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Printing Center PCC</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <title>Cetak Label PCC - HPM Label System</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
   <script src="config.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @page { size: A4 portrait; margin: 6mm 0 0 0; }
+    body { margin: 0; padding: 0; background: #eee; }
+    .print-area { display: flex; flex-direction: column; align-items: center; background: white; min-height: 100vh; padding-top: 4mm; }
+
+    /* =====================================================================
+       STYLE 1: FORMAT PLANT 2 / REGULAR (ORIGINAL)
+       ===================================================================== */
+    .label-container { 
+      width: 200mm; height: 70mm; border: 1.5px solid black; 
+      display: flex; flex-direction: column; background: white; 
+      overflow: hidden; position: relative; margin-bottom: 2mm; 
+      page-break-inside: avoid; font-family: 'Arial Narrow', Arial, sans-serif;
+    }
+    .label-container:nth-child(4n), .aloz-card:nth-child(4n) { page-break-after: always; }
+
+    .header-row { 
+      display: flex; justify-content: space-between; align-items: center; 
+      padding: 0 4mm; height: 24px; border-bottom: 1px solid black; 
+    }
+    .main-grid { 
+      display: grid; grid-template-columns: 28% 40% 32%; 
+      flex-grow: 1; height: calc(100% - 24px); 
+    }
+    .col { border-right: 1px solid black; display: flex; flex-direction: column; height: 100%; position: relative; }
+    .col:last-child { border-right: none; }
+    .align-box { display: flex; align-items: center; height: 30px; border-bottom: 1.5px solid black; padding: 0 5px; }
+    .align-lbl { font-size: 7.5pt; font-weight: bold; width: 70px; flex-shrink: 0; }
+    .align-val { font-size: 10pt; font-weight: bold; }
+    .box-row { border-bottom: 1.5px solid black; padding: 0 5px; display: flex; flex-direction: column; justify-content: center; }
+    .lbl-sm { font-size: 7pt; line-height: 1; color: #000; }
+    .val-bd { font-size: 9.5pt; font-weight: bold; line-height: 1; }
+    .footer-hpm { position: absolute; bottom: 3px; left: 5px; line-height: 1; background: white; width: calc(100% - 10px); }
+    .barcode-area { text-align: center; border-top: 1.5px solid black; flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .barcode-area svg { max-width: 95%; height: 35px; }
+    .sq-grid { display: flex; }
+    .sq { width: 12px; height: 12px; border: 1px solid black; margin-right: -1px; }
+
+    /* =====================================================================
+       STYLE 2: FORMAT ALOZ / BLSI (PERSIS GAMBAR PARTS CONTENTS CARD)
+       ===================================================================== */
+    .aloz-card {
+      width: 200mm;
+      height: 71mm;
+      border: 2.2px solid #000;
+      background: #fff;
+      padding: 2mm 2.8mm 2.2mm 2.8mm;
+      margin-bottom: 2.5mm;
+      page-break-inside: avoid;
+      font-family: 'Courier New', Courier, monospace;
+      color: #000;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .aloz-title {
+      text-align: center;
+      font-size: 13.5pt;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      line-height: 1.1;
+      margin-bottom: 1.8mm;
+    }
+
+    .aloz-body {
+      display: grid;
+      grid-template-columns: 58mm 87mm 46mm;
+      gap: 2.2mm;
+      flex: 1;
+    }
+
+    .aloz-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .aloz-rbox {
+      border: 1px solid #111;
+      border-radius: 3.5px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .aloz-lbl {
+      font-size: 7.2pt;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.2px;
+    }
+
+    .aloz-val {
+      font-size: 10.5pt;
+      font-weight: 600;
+      line-height: 1.15;
+    }
+
+    /* Kolom Kiri ALOZ */
+    .aloz-fromto-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 1.5mm 2mm;
+      height: 9.5mm;
+    }
+    .aloz-fromto-row + .aloz-fromto-row {
+      border-top: 1px solid #111;
+    }
+    .aloz-ft-lbl {
+      width: 14mm;
+      font-size: 7.5pt;
+      font-weight: 600;
+      padding-top: 0.5mm;
+    }
+    .aloz-ft-val {
+      font-size: 10.5pt;
+      font-weight: 600;
+      padding-top: 0.5mm;
+    }
+
+    .aloz-sup-row {
+      display: flex;
+      align-items: center;
+      padding: 1.1mm 2mm;
+      border-bottom: 1px solid #111;
+      min-height: 6.4mm;
+    }
+    .aloz-sup-lbl {
+      width: 28mm;
+      font-size: 7.2pt;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .aloz-sup-val {
+      font-size: 10pt;
+      font-weight: 600;
+    }
+
+    .aloz-inv-split {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      min-height: 10.5mm;
+    }
+    .aloz-inv-split > div {
+      padding: 1mm 2mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .aloz-inv-split > div:first-child {
+      border-right: 1px solid #111;
+    }
+
+    .aloz-brand {
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.12;
+      padding-left: 0.5mm;
+    }
+    .aloz-brand .hpm-top {
+      font-size: 12.5pt;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+    }
+    .aloz-brand .hpm-sub {
+      font-size: 11.5pt;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    /* Kolom Tengah ALOZ */
+    .aloz-part-row {
+      padding: 1.2mm 2.2mm;
+      border-bottom: 1px solid #111;
+    }
+    .aloz-part-row:last-child {
+      border-bottom: none;
+    }
+
+    .aloz-ps-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.85fr 1fr;
+      border-bottom: 1px solid #111;
+    }
+    .aloz-ps-grid > div {
+      padding: 1mm 2mm;
+      min-height: 9.8mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .aloz-ps-grid > div + div {
+      border-left: 1px solid #111;
+    }
+
+    .aloz-seq-row {
+      padding: 1mm 2.2mm;
+      border-bottom: 1px solid #111;
+    }
+    .aloz-lot-row {
+      padding: 1mm 2.2mm;
+    }
+
+    .aloz-bc-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-top: 0.5mm;
+    }
+    .aloz-bc-wrap svg {
+      width: 100%;
+      height: 14.5mm;
+    }
+
+    /* Kolom Kanan ALOZ & Kotak Putus-putus */
+    .aloz-ship-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.2mm 2.5mm;
+      height: 8.5mm;
+    }
+
+    .dash-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6mm;
+    }
+    .dash-sq {
+      width: 6.4mm;
+      height: 6.8mm;
+      border: 1.8px dashed #8a8a8a;
+      background: #fff;
+    }
+
+    .aloz-datetime-area {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2mm;
+    }
+    .aloz-dt-line {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .aloz-dt-text {
+      line-height: 1.1;
+    }
+
+    .aloz-hns-grid {
+      display: grid;
+      grid-template-columns: 0.65fr 1.2fr 1.15fr;
+      min-height: 9.8mm;
+    }
+    .aloz-hns-grid > div {
+      padding: 0.9mm 1.3mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .aloz-hns-grid > div + div {
+      border-left: 1px solid #111;
+    }
+
+    .aloz-dcc-area {
+      display: flex;
+      flex-direction: column;
+      gap: 1mm;
+    }
+    .aloz-dcc-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 1.5mm;
+    }
+    .aloz-shipqty-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .floating-print-btn { 
+      position: fixed; bottom: 20px; right: 20px; padding: 12px 25px; 
+      background-color: #d93025; color: white; border: none; border-radius: 50px; 
+      font-family: Arial, sans-serif; font-size: 14px; font-weight: bold; cursor: pointer; 
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; 
+    }
+
+    #loading-msg { padding: 40px; font-family: Arial, sans-serif; font-size: 16px; font-weight: bold; color: #333; }
+
+    @media print { 
+      .no-print { display: none !important; } 
+      body { background: none; } 
+      .print-area { padding-top: 0; }
+      .label-container { border: 2.5px solid black; margin-bottom: 1.5mm; }
+      .aloz-card { border: 2.4px solid #000; margin-bottom: 2mm; }
+    }
   </style>
 </head>
-<body class="bg-slate-100 p-4 md:p-6 text-slate-800">
+<body>
 
-  <div id="loading" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex flex-col items-center justify-center">
-    <div class="bg-white p-6 rounded-2xl shadow-xl flex flex-col items-center">
-      <div class="w-10 h-10 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
-      <div id="statusTxt" class="text-sm font-bold text-slate-700">Memuat Data...</div>
-    </div>
-  </div>
+<button class="floating-print-btn no-print" onclick="window.print()">🖨️ PRINT / SAVE AS PDF</button>
 
-  <div class="max-w-7xl mx-auto space-y-4">
-    <!-- Top Header -->
-    <div class="flex flex-wrap justify-between items-center gap-3">
-      <div>
-        <h2 class="text-xl font-bold text-slate-800">Printing Center — Label PCC</h2>
-        <p class="text-xs text-slate-500">Pilih label PCC yang ingin dicetak dalam format kartu 200mm x 70mm (A4 Portrait).</p>
-      </div>
-      <div id="selectedCountHeader" class="hidden bg-indigo-600 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-sm">
-        0 Item Terpilih
-      </div>
-    </div>
+<div class="print-area" id="printArea">
+  <div id="loading-msg" class="no-print">⏳ Menyiapkan Label PCC...</div>
+</div>
 
-    <!-- Filter & Table Container -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 bg-slate-50/70 border-b border-slate-200 items-end">
-        <div>
-          <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Pencarian Cepat</label>
-          <div class="relative">
-            <i class="fas fa-search absolute left-3.5 top-3 text-slate-400 text-xs"></i>
-            <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Part No, Nama, atau No Slip..." class="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
-          </div>
-        </div>
-        
-        <div>
-          <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Filter Tanggal Delivery</label>
-          <input type="date" id="dateInput" onchange="filterTable()" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
-        </div>
+<script>
+  function isAlozMode() {
+    return (localStorage.getItem('hpm_active_mode') || 'PLANT2') === 'ALOZ_BLSI';
+  }
 
-        <div>
-          <button onclick="printSelected()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-xs">
-            <i class="fas fa-print"></i> CETAK LABEL PCC TERPILIH
-          </button>
-        </div>
-      </div>
+  function formatFromToAloz(val, fallbackLeft, fallbackRight) {
+    const raw = (val || '').toString().trim();
+    if (!raw) return fallbackLeft ? `${fallbackLeft} &nbsp;&nbsp;&nbsp;- ${fallbackRight || ''}` : '';
+    const parts = raw.split(/\s*-\s*/);
+    if (parts.length >= 2) {
+      return `${parts[0].trim()} &nbsp;&nbsp;&nbsp;- ${parts.slice(1).join('-').trim()}`;
+    }
+    return raw;
+  }
 
-      <div class="overflow-x-auto max-h-[540px]">
-        <table id="mainTable" class="w-full text-left border-collapse">
-          <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-wider sticky top-0 z-10 border-b border-slate-200">
-            <tr>
-              <th class="p-3 w-10"><input type="checkbox" onclick="selectAll(this)" class="rounded border-slate-300 text-indigo-600"></th>
-              <th class="p-3">Delv. Date</th>
-              <th class="p-3">Part No</th>
-              <th class="p-3">Part Name</th>
-              <th class="p-3 text-center">Qty</th>
-              <th class="p-3">Prod SEQ</th>
-              <th class="p-3">KD Lot No</th>
-              <th class="p-3">Slip No</th>
-            </tr>
-            <tr class="bg-slate-100/80">
-              <th class="p-1.5"></th>
-              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="1" onkeyup="filterTable()"></th>
-              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="2" onkeyup="filterTable()"></th>
-              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="3" onkeyup="filterTable()"></th>
-              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="4" onkeyup="filterTable()"></th>
-              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="5" onkeyup="filterTable()"></th>
-              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="6" onkeyup="filterTable()"></th>
-              <th class="p-1.5"><input type="text" class="column-filter w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded" placeholder="Filter..." data-col="7" onkeyup="filterTable()"></th>
-            </tr>
-          </thead>
-          <tbody id="tableBody" class="divide-y divide-slate-100 text-xs"></tbody>
-        </table>
-      </div>
-      
-      <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs">
-        <div class="flex items-center gap-3 text-slate-600">
-          <span id="rowCount" class="bg-slate-200/80 px-2.5 py-1 rounded font-medium">Menampilkan 0 data</span>
-          <span id="selectedCount" class="font-bold text-indigo-600">0 dipilih</span>
-        </div>
+  function renderDashedBoxes(count) {
+    let s = '<div class="dash-row">';
+    for (let k = 0; k < count; k++) s += '<div class="dash-sq"></div>';
+    s += '</div>';
+    return s;
+  }
 
-        <div class="flex items-center gap-2">
-          <label class="text-[11px] font-bold text-slate-500 uppercase">Tampilkan:</label>
-          <select id="pageSize" onchange="filterTable()" class="px-2.5 py-1 border border-slate-300 rounded-md bg-white text-xs font-semibold">
-            <option value="20">20 baris</option>
-            <option value="50">50 baris</option>
-            <option value="100">100 baris</option>
-            <option value="all">Semua</option>
-          </select>
-        </div>
-      </div>
-    </div>
-  </div>
+  async function initPrintPcc() {
+    const params = new URLSearchParams(window.location.search);
+    const idsParam = params.get('ids');
+    const printArea = document.getElementById('printArea');
 
-  <script>
-    function showLoading(txt) { document.getElementById('loading').classList.remove('hidden'); document.getElementById('statusTxt').innerText = txt; }
-    function hideLoading() { document.getElementById('loading').classList.add('hidden'); }
-
-    async function loadTable() {
-      if (!db) return;
-      showLoading("Menghubungkan ke Supabase...");
-      const { data, error } = await db
-        .from('hpm_data_label')
-        .select('*')
-        .order('id', { ascending: false })
-        .limit(2000);
-
-      hideLoading();
-      if (error) {
-        document.getElementById('tableBody').innerHTML = `<tr><td colspan="8" class="text-center py-10 text-rose-500 font-medium">Gagal mengambil data: ${error.message}</td></tr>`;
-        return;
-      }
-
-      if (data && data.length > 0) {
-        renderData(data);
-      } else {
-        document.getElementById('tableBody').innerHTML = '<tr><td colspan="8" class="text-center py-10 text-slate-400">Tidak ada data PCC ditemukan.</td></tr>';
-      }
+    if (!idsParam || !db) {
+      printArea.innerHTML = '<div id="loading-msg">⚠️ Tidak ada ID label yang dipilih atau Supabase belum diatur.</div>';
+      return;
     }
 
-    function renderData(data) {
-      let html = "";
-      const currentYear = new Date().getFullYear(); 
+    const ids = idsParam.split(',').map(id => parseInt(id.trim(), 10)).filter(id => !isNaN(id));
+    const { data, error } = await db.from('hpm_data_label').select('*').in('id', ids);
 
-      data.forEach(row => {
-        let rawDate = row.del_date ? row.del_date.toString() : ''; 
-        let displayDate = rawDate;
+    if (error) {
+      printArea.innerHTML = `<div id="loading-msg">❌ Error mengambil data: ${error.message}</div>`;
+      return;
+    }
 
-        if (rawDate.includes('-')) {
-          let parts = rawDate.split('-');
-          if (parts.length >= 2) {
-            let yrShort = (row.ship_date && row.ship_date.length >= 4) ? row.ship_date.substring(2, 4) : currentYear.toString().slice(-2);
-            displayDate = `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${yrShort}`;
-          }
-        }
+    const orderedLabels = ids.map(id => data.find(item => item.id === id)).filter(Boolean);
+    if (orderedLabels.length === 0) {
+      printArea.innerHTML = '<div id="loading-msg">⚠️ Data label tidak ditemukan di database.</div>';
+      return;
+    }
+
+    const useAlozTemplate = isAlozMode();
+    let html = "";
+
+    if (useAlozTemplate) {
+      // =====================================================================
+      // RENDER TEMPLATE PERSIS GAMBAR PARTS CONTENTS CARD (ALOZ / BLSI)
+      // =====================================================================
+      orderedLabels.forEach((label, i) => {
+        const fromFormatted = formatFromToAloz(label.from_code, '1K008', '00');
+        const toFormatted = formatFromToAloz(label.to_code);
+        const shipDateShort = (label.ship_date || '').length === 10
+          ? `${label.ship_date.substring(8, 10)}-${label.ship_date.substring(5, 7)}`
+          : (label.ship_date || '');
 
         html += `
-          <tr class="hover:bg-indigo-50/50 transition">
-            <td class="p-3"><input type="checkbox" class="chk rounded border-slate-300 text-indigo-600 cursor-pointer" value="${row.id}" onchange="updateSelectedCount()"></td>
-            <td class="p-3 whitespace-nowrap font-semibold text-indigo-700">${displayDate}</td>
-            <td class="p-3 font-bold text-slate-800">${row.part_no || '-'}</td>
-            <td class="p-3 text-slate-600">${row.part_name || '-'}</td>
-            <td class="p-3 font-bold text-center bg-slate-50/60">${row.ship_qty || '0'}</td>
-            <td class="p-3 font-mono text-slate-500">${row.prod_seq || '-'}</td>
-            <td class="p-3">${row.kd_lot || '-'}</td>
-            <td class="p-3 font-bold text-rose-600">${row.slip || '-'}</td>
-          </tr>`;
+        <div class="aloz-card">
+          <div class="aloz-title">Parts Contents Card</div>
+
+          <div class="aloz-body">
+            <!-- KOLOM KIRI -->
+            <div class="aloz-col">
+              <div class="aloz-rbox">
+                <div class="aloz-fromto-row">
+                  <span class="aloz-ft-lbl">FROM:</span>
+                  <span class="aloz-ft-val">${fromFormatted}</span>
+                </div>
+                <div class="aloz-fromto-row">
+                  <span class="aloz-ft-lbl">TO:</span>
+                  <span class="aloz-ft-val">${toFormatted}</span>
+                </div>
+              </div>
+
+              <div class="aloz-rbox">
+                <div class="aloz-sup-row">
+                  <span class="aloz-sup-lbl">Supply Address</span>
+                  <span class="aloz-sup-val">${label.supply_addr || ''}</span>
+                </div>
+                <div class="aloz-sup-row">
+                  <span class="aloz-sup-lbl">Next Supply Address</span>
+                  <span class="aloz-sup-val">${label.next_supply_addr || ''}</span>
+                </div>
+                <div class="aloz-sup-row">
+                  <span class="aloz-sup-lbl">M/S ID</span>
+                  <span class="aloz-sup-val">${label.ms_id || 'LOGKDEXPORT'}</span>
+                </div>
+                <div class="aloz-inv-split">
+                  <div>
+                    <span class="aloz-lbl">Inventory Category</span>
+                    <div class="aloz-val" style="font-size:10pt;">${label.inventory_cat || ''}</div>
+                  </div>
+                  <div>
+                    <span class="aloz-lbl">Part weight</span>
+                    <div class="aloz-val"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="aloz-brand">
+                <div class="hpm-top">HPM</div>
+                <div class="hpm-sub">Honda Prospect Motor</div>
+              </div>
+            </div>
+
+            <!-- KOLOM TENGAH -->
+            <div class="aloz-col">
+              <div class="aloz-rbox">
+                <div class="aloz-part-row">
+                  <div style="font-size:12.5pt; font-weight:600; letter-spacing:0.3px;">${label.part_no || ''}</div>
+                </div>
+                <div class="aloz-part-row">
+                  <div style="font-size:10.5pt; font-weight:600;">${label.part_name || ''}</div>
+                </div>
+                <div class="aloz-part-row" style="padding-top:1mm; padding-bottom:1mm;">
+                  <span class="aloz-lbl">Part Color Code: <b style="font-size:8.5pt;">${label.color_code || ''}</b></span>
+                </div>
+              </div>
+
+              <div class="aloz-rbox">
+                <div class="aloz-ps-grid">
+                  <div>
+                    <span class="aloz-lbl">P/S Code</span>
+                    <div class="aloz-val" style="font-size:10pt;">${label.ps_code || ''}</div>
+                  </div>
+                  <div style="text-align:center;">
+                    <span class="aloz-lbl">Order Class</span>
+                    <div class="aloz-val" style="font-size:10pt;">${label.order_class || '1'}</div>
+                  </div>
+                  <div>
+                    <span class="aloz-lbl">SP Order No.</span>
+                    <div class="aloz-val">${label.sp_order_no || ''}</div>
+                  </div>
+                </div>
+                <div class="aloz-seq-row">
+                  <div class="aloz-lbl">Production SEQ No.</div>
+                  <div class="aloz-val" style="font-size:10.5pt; margin-top:0.4mm;">${label.prod_seq || ''}</div>
+                </div>
+                <div class="aloz-lot-row">
+                  <div class="aloz-lbl">KD Lot No.</div>
+                  <div style="font-size:13pt; font-weight:600; letter-spacing:0.3px; margin-top:0.3mm;">${label.kd_lot || ''}</div>
+                </div>
+              </div>
+
+              <div class="aloz-bc-wrap">
+                <svg id="bc_${i}"></svg>
+              </div>
+            </div>
+
+            <!-- KOLOM KANAN -->
+            <div class="aloz-col">
+              <div class="aloz-rbox aloz-ship-box">
+                <span class="aloz-lbl" style="font-size:8pt;">Ship</span>
+                <span style="font-size:12.5pt; font-weight:600;">${label.ship_qty || ''}</span>
+              </div>
+
+              <div class="aloz-datetime-area">
+                ${renderDashedBoxes(5)}
+                <div class="aloz-dt-line">
+                  <div class="aloz-dt-text">
+                    <div class="aloz-lbl">Date:</div>
+                    <div style="font-size:11.5pt; font-weight:600; margin-top:0.5mm;">${shipDateShort}</div>
+                  </div>
+                  ${renderDashedBoxes(3)}
+                </div>
+                <div class="aloz-dt-line">
+                  <div class="aloz-dt-text">
+                    <div class="aloz-lbl">Time:</div>
+                    <div style="font-size:11.5pt; font-weight:600; margin-top:0.5mm;">${label.ship_time || ''}</div>
+                  </div>
+                  ${renderDashedBoxes(3)}
+                </div>
+              </div>
+
+              <div class="aloz-rbox aloz-hns-grid">
+                <div>
+                  <span class="aloz-lbl" style="text-align:right;">HNS</span>
+                  <div style="text-align:right; font-size:12pt; font-weight:700; line-height:1;">*</div>
+                </div>
+                <div>
+                  <span class="aloz-lbl">Production day</span>
+                  <div></div>
+                </div>
+                <div>
+                  <span class="aloz-lbl">Production</span>
+                  <div></div>
+                </div>
+              </div>
+
+              <div class="aloz-dcc-area">
+                <div class="aloz-dcc-top">
+                  <div>
+                    <div class="aloz-lbl" style="margin-bottom:0.6mm;">DCC Date</div>
+                    ${renderDashedBoxes(3)}
+                  </div>
+                  <div>
+                    <div class="aloz-lbl" style="margin-bottom:0.6mm;">DCC Time</div>
+                    ${renderDashedBoxes(3)}
+                  </div>
+                </div>
+                <div class="aloz-shipqty-line">
+                  <span class="aloz-lbl" style="font-size:6.8pt;">Ship Quantity</span>
+                  ${renderDashedBoxes(5)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      });
+    } else {
+      // =====================================================================
+      // RENDER TEMPLATE PLANT 2 / REGULAR (ORIGINAL)
+      // =====================================================================
+      const lotCounts = {};
+      const currentLotIndex = {};
+      orderedLabels.forEach(item => {
+        const lotId = item.kd_lot || "N/A";
+        lotCounts[lotId] = (lotCounts[lotId] || 0) + 1;
       });
 
-      document.getElementById('tableBody').innerHTML = html;
-      filterTable();
+      orderedLabels.forEach((label, i) => {
+        const lotId = label.kd_lot || "N/A";
+        currentLotIndex[lotId] = (currentLotIndex[lotId] || 0) + 1;
+        const pageText = `${currentLotIndex[lotId]} / ${lotCounts[lotId]}`;
+
+        html += `
+        <div class="label-container">
+          <div class="header-row">
+            <div style="flex:1"></div>
+            <div style="text-align:center; font-size: 12pt; font-weight: bold;">Parts Contents Card</div>
+            <div style="flex:1; text-align:right; font-size: 10pt;">PAGE : ${pageText}</div>
+          </div>
+          
+          <div class="main-grid">
+            <div class="col">
+              <div class="align-box"><span class="align-lbl">FROM:</span><span class="align-val">${label.from_code || ''}</span></div>
+              <div class="align-box"><span class="align-lbl">TO:</span><span class="align-val">${label.to_code || ''}</span></div>
+              <div class="align-box"><span class="align-lbl">Supply Address:</span><span class="align-val">${label.supply_addr || ''}</span></div>
+              <div class="box-row" style="height: 16px;"><span class="lbl-sm">Next Supply Address: <b class="val-bd" style="font-size:8pt;">${label.next_supply_addr || ''}</b></span></div>
+              <div class="align-box"><span class="align-lbl">M/S ID:</span><span class="align-val">${label.ms_id || ''}</span></div>
+              
+              <div style="display:flex; border-bottom: 1.5px solid black; height: 32px;">
+                <div style="flex:1.2; border-right: 1.5px solid black; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;">
+                  <span class="lbl-sm">Inventory Category</span><div class="val-bd" style="font-size:8.5pt">${label.inventory_cat || ''}</div>
+                </div>
+                <div style="flex:1; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;">
+                  <span class="lbl-sm">Part weight</span>
+                </div>
+              </div>
+              <div class="footer-hpm">
+                <div style="font-size: 14pt; font-weight: 800;">HPM</div>
+                <div style="font-size: 14pt; font-weight: bold; white-space: nowrap;">Honda Prospect Motor</div>
+              </div>
+            </div>
+
+            <div class="col">
+              <div class="box-row" style="height: 32px;"><div style="font-size: 16pt; font-weight: bold;">${label.part_no || ''}</div></div>
+              <div class="box-row" style="height: 22px;"><div style="font-size: 12pt; font-weight: bold;">${label.part_name || ''}</div></div>
+              <div class="box-row" style="height: 16px;"><span class="lbl-sm">Part Color Code <b class="val-bd">${label.color_code || ''}</b></span></div>
+              
+              <div style="display:grid; grid-template-columns: 1.1fr 0.8fr 1.1fr; border-bottom: 1.5px solid black; height: 32px;">
+                <div style="border-right: 1.5px solid black; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;"><span class="lbl-sm">P/S Code</span><div class="val-bd">${label.ps_code || ''}</div></div>
+                <div style="border-right: 1.5px solid black; text-align:center; display:flex; flex-direction:column; justify-content:center;"><span class="lbl-sm">Order Class</span><div class="val-bd">${label.order_class || ''}</div></div>
+                <div style="padding: 1px 4px; display:flex; flex-direction:column; justify-content:center;"><span class="lbl-sm">SP Order No.</span><div class="val-bd">${label.sp_order_no || ''}</div></div>
+              </div>
+              
+              <div class="box-row" style="height: 24px;"><span class="lbl-sm">Production SEQ No.</span><div class="val-bd" style="font-size:11pt;">${label.prod_seq || ''}</div></div>
+              <div class="box-row" style="height: 24px; border-bottom:none;"><span class="lbl-sm">KD Lot No.</span><div class="val-bd" style="font-size:11pt;">${label.kd_lot || ''}</div></div>
+              
+              <div class="barcode-area">
+                <svg id="bc_${i}"></svg>
+              </div>
+            </div>
+
+            <div class="col">
+              <div class="box-row" style="display:flex; flex-direction:row; justify-content:space-between; align-items:center; height: 32px;">
+                <span style="font-size: 10pt; font-weight:bold">Ship</span><span style="font-size: 18pt; font-weight: 300;">${label.ship_qty || ''}</span>
+              </div>
+              
+              <div style="display:flex; padding: 2px 4px; border-bottom: 1px solid black; height: 58px;">
+                <div style="flex:1; display:flex; flex-direction:column; justify-content: flex-start; padding-top: 2px;">
+                  <div class="sq-grid" style="margin-bottom:4px;"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div>
+                  <span class="lbl-sm">Date : <b class="val-bd" style="font-size:8.5pt;">${label.ship_date || ''}</b></span>
+                  <span class="lbl-sm">Time : <b class="val-bd" style="font-size:8.5pt;">${label.ship_time || ''}</b></span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:center; width:54px; height:54px;">
+                  <canvas id="qr_${i}"></canvas>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns: 1fr 1.5fr 1fr; height: 38px; border-bottom: 1.5px solid black;">
+                <div style="border-right: 1px solid black; padding: 1px;"><span class="lbl-sm">HNS*</span></div>
+                <div style="border-right: 1px solid black; padding: 1px;"><span class="lbl-sm">Production Day</span></div>
+                <div style="padding: 1px;"><span class="lbl-sm">Production</span></div>
+              </div>
+              <div style="display:flex; border-bottom: 1px solid black; height: 35px;">
+                <div style="flex:1.5; padding: 1px 4px; border-right: none; display:flex; flex-direction:column; justify-content:center;">
+                  <span class="lbl-sm">DCC Date</span>
+                  <div class="sq-grid"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div>
+                </div>
+                <div style="flex:1; padding: 1px 4px; display:flex; flex-direction:column; justify-content:center; border-left: none;">
+                  <span class="lbl-sm">DCC Time</span>
+                  <div class="sq-grid"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div>
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; flex-grow:1; padding: 0 4px; justify-content: space-between;">
+                <span class="lbl-sm" style="font-weight:bold; margin-right: 10px;">Ship Quantity</span>
+                <div class="sq-grid" style="padding-right: 5px;">
+                  <div class="sq" style="width:18px; height:18px"></div>
+                  <div class="sq" style="width:18px; height:18px"></div>
+                  <div class="sq" style="width:18px; height:18px"></div>
+                  <div class="sq" style="width:18px; height:18px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      });
     }
 
-    window.onload = loadTable;
+    printArea.innerHTML = html;
 
-    function filterTable() {
-      const globalSearch = document.getElementById("searchInput").value.toUpperCase();
-      const dateVal = document.getElementById("dateInput").value;
-      const limit = document.getElementById("pageSize").value;
-      const colFilters = document.querySelectorAll(".column-filter");
-      const rows = document.querySelectorAll("#tableBody tr");
-      let visibleCount = 0;
-
-      rows.forEach(tr => {
-        const cells = tr.getElementsByTagName("td");
-        let matchAllFilters = true;
-
-        if (globalSearch && !tr.innerText.toUpperCase().includes(globalSearch)) matchAllFilters = false;
-
-        colFilters.forEach(input => {
-          const colIndex = input.getAttribute("data-col");
-          const filterValue = input.value.toUpperCase();
-          if (filterValue && cells[colIndex]) {
-            if (!cells[colIndex].innerText.toUpperCase().includes(filterValue)) matchAllFilters = false;
-          }
-        });
-
-        if (dateVal) {
-          const dateCellText = cells[1] ? cells[1].innerText : "";
-          const p = dateCellText.split('/');
-          if (p.length === 3) {
-            const formattedDateCell = `20${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
-            if (formattedDateCell !== dateVal) matchAllFilters = false;
-          }
-        }
-
-        if (matchAllFilters) {
-          if (limit !== "all" && visibleCount >= parseInt(limit)) {
-            tr.style.display = "none";
+    orderedLabels.forEach((label, j) => {
+      if (label.barcode_value) {
+        try {
+          if (useAlozTemplate) {
+            JsBarcode(`#bc_${j}`, label.barcode_value, {
+              format: "CODE128",
+              displayValue: true,
+              text: label.barcode_value,
+              font: "Courier New",
+              fontSize: 13,
+              fontOptions: "bold",
+              height: 44,
+              width: 1.5,
+              margin: 0,
+              textMargin: 2
+            });
           } else {
-            tr.style.display = "";
-            visibleCount++;
+            JsBarcode(`#bc_${j}`, label.barcode_value, { 
+              format: "CODE128", displayValue: true, text: label.barcode_visual || label.barcode_value, 
+              fontSize: 14, fontOptions: "bold", height: 35, width: 1.2, margin: 0, textMargin: 1 
+            });
           }
-        } else {
-          tr.style.display = "none";
-        }
-      });
-
-      document.getElementById('rowCount').innerText = `Menampilkan ${visibleCount} dari ${rows.length} data`;
-    }
-
-    function selectAll(s) { 
-      document.querySelectorAll('.chk').forEach(c => { 
-        if (c.closest('tr').style.display !== 'none') c.checked = s.checked; 
-      }); 
-      updateSelectedCount();
-    }
-
-    function updateSelectedCount() {
-      const count = document.querySelectorAll('.chk:checked').length;
-      document.getElementById('selectedCount').innerText = `${count} dipilih`;
-      const headerIndicator = document.getElementById('selectedCountHeader');
-      if (count > 0) {
-        headerIndicator.innerText = `${count} Item Terpilih`;
-        headerIndicator.classList.remove('hidden');
-      } else {
-        headerIndicator.classList.add('hidden');
+        } catch (e) { console.error(e); }
       }
-    }
+      if (!useAlozTemplate && label.qr_value) {
+        new QRious({ element: document.getElementById(`qr_${j}`), value: label.qr_value, size: 54 });
+      }
+    });
+  }
 
-    function printSelected() {
-      const ids = Array.from(document.querySelectorAll('.chk:checked')).map(c => c.value);
-      if (ids.length === 0) return alert("Pilih data yang akan dicetak!");
-      window.open('FormPCC.html?ids=' + ids.join(','), '_blank');
-    }
-  </script>
+  window.onload = initPrintPcc;
+</script>
 </body>
 </html>
