@@ -1,165 +1,163 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HPM Label & Delivery System</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HPM Delivery Control — Pilih Jalur Operasional</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
-    .nav-active {
-      background: linear-gradient(90deg, rgba(220,38,38,0.18) 0%, rgba(220,38,38,0.03) 100%);
-      color: #ffffff !important;
-      border-left: 3px solid #ef4444;
-    }
-    .sidebar-transition { transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
   </style>
 </head>
-<body class="bg-slate-100 h-screen flex overflow-hidden text-slate-800">
+<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
 
-  <!-- SIDEBAR -->
-  <aside id="sidebar" class="sidebar-transition w-64 bg-slate-950 text-slate-300 flex flex-col flex-shrink-0 border-r border-slate-800 z-30">
-    <!-- Brand -->
-    <div onclick="openPage('welcome.html', 'Dashboard Overview', null)" class="cursor-pointer px-5 py-5 border-b border-slate-800/80 flex items-center gap-3 hover:bg-slate-900/60 transition">
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-rose-700 flex items-center justify-center text-white font-extrabold text-lg shadow-lg shadow-red-950/50">
-        H
-      </div>
-      <div>
-        <div class="text-white font-bold tracking-wide text-sm leading-tight">HPM SYSTEM</div>
-        <div class="text-[11px] text-slate-400 font-medium">KBI • Delivery & Label</div>
-      </div>
-    </div>
-
-    <!-- Navigation -->
-    <div class="flex-1 overflow-y-auto py-4 space-y-6">
-      <!-- Group 1 -->
-      <div>
-        <div class="px-5 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">Overview</div>
-        <button onclick="openPage('welcome.html', 'Dashboard Overview', this)" class="nav-btn nav-active w-full flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition">
-          <i class="fas fa-chart-pie w-4 text-center text-red-500"></i>
-          <span>Dashboard Utama</span>
-        </button>
-      </div>
-
-      <!-- Group 2 -->
-      <div>
-        <div class="px-5 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">Master Data & Import</div>
-        <div class="space-y-1">
-          <button onclick="openPage('DashboardWeekly.html', 'Master Data Weekly', this)" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition">
-            <i class="fas fa-calendar-week w-4 text-center text-sky-400"></i>
-            <span>Data Weekly (Excel)</span>
-          </button>
-          <button onclick="openPage('DashboardPCC.html', 'Master Data PCC', this)" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition">
-            <i class="fas fa-tags w-4 text-center text-blue-400"></i>
-            <span>Data PCC (TXT)</span>
-          </button>
-          <button onclick="openPage('DashboardSLIP.html', 'Master Data SLIP', this)" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition">
-            <i class="fas fa-file-invoice w-4 text-center text-amber-400"></i>
-            <span>Data SLIP (TXT)</span>
-          </button>
-          <button onclick="openPage('DashboardResume.html', 'Resume Daily Matrix', this)" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition">
-            <i class="fas fa-table-cells w-4 text-center text-emerald-400"></i>
-            <span>Resume Daily</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Group 3 -->
-      <div>
-        <div class="px-5 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">Printing Center</div>
-        <div class="space-y-1">
-          <button onclick="openPage('PrintPCC.html', 'Cetak Label PCC', this)" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition">
-            <i class="fas fa-print w-4 text-center text-indigo-400"></i>
-            <span>Print Label PCC</span>
-          </button>
-          <button onclick="openPage('PrintSLIP.html', 'Cetak Dokumen SLIP', this)" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition">
-            <i class="fas fa-receipt w-4 text-center text-rose-400"></i>
-            <span>Print Dokumen SLIP</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Connection Status Footer -->
-    <div class="p-4 border-t border-slate-800/80 bg-slate-900/50">
-      <div id="dbBadge" class="flex items-center gap-2.5 text-xs">
-        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-        <span class="text-slate-400">Mengecek Supabase...</span>
-      </div>
-    </div>
-  </aside>
-
-  <!-- MAIN AREA -->
-  <div class="flex-1 flex flex-col min-w-0">
-    <!-- Top Header -->
-    <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shadow-sm z-20">
-      <div class="flex items-center gap-4">
-        <button onclick="toggleSidebar()" class="w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition">
-          <i class="fas fa-bars"></i>
-        </button>
-        <div>
-          <h1 id="pageTitle" class="text-base font-bold text-slate-800">Dashboard Overview</h1>
-          <p class="text-[11px] text-slate-400">PT Kyoraku Blowmolding Indonesia • HPM Delivery Control</p>
-        </div>
-      </div>
-
+  <!-- Top Bar -->
+  <header class="w-full bg-white border-b border-slate-200/80 px-6 py-4">
+    <div class="max-w-5xl mx-auto flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <span id="liveClock" class="hidden sm:inline-block text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg"></span>
+        <div class="w-10 h-10 rounded-xl bg-red-600 text-white font-extrabold flex items-center justify-center shadow-sm">
+          HPM
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900 leading-tight">HPM Delivery Control System</h1>
+          <p class="text-xs text-slate-500">PT Kyoraku Blowmolding Indonesia • PPIC & Warehouse</p>
+        </div>
       </div>
-    </header>
+      <span id="clockBadge" class="hidden sm:inline-block text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></span>
+    </div>
+  </header>
 
-    <!-- Warning Banner if config.js not set -->
-    <div id="configWarning" class="hidden bg-amber-50 border-b border-amber-200 px-6 py-2.5 text-xs text-amber-800 flex items-center justify-between">
-      <div>
-        <i class="fas fa-triangle-exclamation mr-1.5 text-amber-600"></i>
-        <b>Koneksi Supabase belum diisi:</b> Buka file <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono">config.js</code> lalu masukkan <b>SUPABASE_URL</b> dan <b>SUPABASE_ANON_KEY</b> project HPM PCC Anda.
-      </div>
+  <!-- Main Selection Portal -->
+  <main class="max-w-5xl w-full mx-auto px-6 py-12">
+    <div class="text-center max-w-2xl mx-auto mb-10">
+      <span class="inline-block text-xs font-bold uppercase tracking-wider text-red-600 bg-red-50 border border-red-100 px-3 py-1 rounded-full mb-3">
+        Pilih Jalur Delivery
+      </span>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+        Silakan pilih jalur operasional
+      </h2>
+      <p class="text-sm text-slate-500 mt-2">
+        Menu dan format cetak tetap sama—pilih sesuai kebutuhan alur input data hari ini.
+      </p>
     </div>
 
-    <!-- Content Iframe -->
-    <main class="flex-1 relative bg-slate-100">
-      <iframe id="mainFrame" src="welcome.html" class="w-full h-full border-0"></iframe>
-    </main>
-  </div>
+    <!-- 2 Mode Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+      <!-- Card 1: Plant 2 / Regular -->
+      <button onclick="pilihJalur('PLANT2', 'dashboard.html')"
+        class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+              </svg>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700">
+              FULL WORKFLOW
+            </span>
+          </div>
+
+          <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">
+            Plant 2 / Regular
+          </h3>
+          <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+            Alur lengkap pengiriman Plant 2: upload file TXT (PCC & SLIP) dari customer, sinkronisasi jadwal Weekly, dan cetak dokumen PCC maupun SLIP.
+          </p>
+
+          <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+              <span>Upload TXT PCC & SLIP Customer</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+              <span>Upload & Monitoring Jadwal Weekly</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+              <span>Cetak Kartu PCC & Dokumen SLIP</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-blue-600">
+          <span>Masuk ke Menu Plant 2</span>
+          <span class="group-hover:translate-x-1 transition-transform">→</span>
+        </div>
+      </button>
+
+      <!-- Card 2: ALOZ / BLSI -->
+      <button onclick="pilihJalur('ALOZ_BLSI', 'dashboard.html')"
+        class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-5">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700">
+              WEEKLY ONLY
+            </span>
+          </div>
+
+          <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-emerald-600 transition-colors">
+            ALOZ / BLSI
+          </h3>
+          <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+            Data TXT PCC & SLIP customer sudah masuk otomatis bersama data Plant—cukup langsung upload jadwal Weekly saja lalu cetak PCC & SLIP seperti biasa.
+          </p>
+
+          <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              <span>Langsung Upload File Weekly (Tanpa Upload TXT Ulang)</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              <span>Otomatis Terhubung dengan Data PCC & SLIP yang Ada</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              <span>Menu Cetak PCC & SLIP Sama Persis</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-emerald-600">
+          <span>Masuk ke Menu ALOZ / BLSI</span>
+          <span class="group-hover:translate-x-1 transition-transform">→</span>
+        </div>
+      </button>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="w-full py-5 text-center text-xs text-slate-400">
+    HPM Label & Delivery Control System • Terhubung ke Supabase Cloud
+  </footer>
 
   <script>
-    function toggleSidebar() {
-      const sb = document.getElementById('sidebar');
-      sb.classList.toggle('w-64');
-      sb.classList.toggle('w-0');
-      sb.classList.toggle('overflow-hidden');
-    }
-
-    function openPage(url, title, btnEl) {
-      document.getElementById('mainFrame').src = url;
-      document.getElementById('pageTitle').innerText = title;
-
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('nav-active'));
-      if (btnEl) btnEl.classList.add('nav-active');
+    function pilihJalur(mode, targetUrl) {
+      localStorage.setItem('hpm_active_mode', mode);
+      window.location.href = targetUrl;
     }
 
     function updateClock() {
+      const el = document.getElementById('clockBadge');
+      if (!el) return;
       const now = new Date();
-      document.getElementById('liveClock').innerText = now.toLocaleDateString('id-ID', {
-        weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      el.textContent = now.toLocaleDateString('id-ID', {
+        weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
       });
     }
-    setInterval(updateClock, 1000);
     updateClock();
-
-    window.addEventListener('DOMContentLoaded', () => {
-      const badge = document.getElementById('dbBadge');
-      if (!isConfigured || !db) {
-        document.getElementById('configWarning').classList.remove('hidden');
-        badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span class="text-rose-400 font-semibold">Supabase Belum Dikonfigurasi</span>`;
-      } else {
-        badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span class="text-emerald-400 font-semibold">Supabase Connected</span>`;
-      }
-    });
+    setInterval(updateClock, 30000);
   </script>
 </body>
 </html>
