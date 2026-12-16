@@ -114,21 +114,32 @@
       }
     }
 
-    function parseExcelDateToISO(val) {
+        function parseExcelDateToISO(val) {
       if (val === null || val === undefined || val === "") return null;
-      if (typeof val === "number") {
+      const str = val.toString().trim();
+
+      // 1. Cek format YYYYMMDD (baik berupa teks maupun angka 20261204) TERLEBIH DAHULU
+      if (/^\d{8}$/.test(str)) {
+        return `${str.substring(0, 4)}-${str.substring(4, 6)}-${str.substring(6, 8)}`;
+      }
+
+      // 2. Baru cek Excel serial date (angka kecil < 2958465, misal 46360)
+      if (typeof val === "number" && val > 1000 && val < 2958465) {
         const dateObj = new Date(Math.round((val - 25569) * 86400 * 1000));
         if (!isNaN(dateObj.getTime())) return dateObj.toISOString().split('T')[0];
       }
-      const str = val.toString().trim();
-      if (/^\d{8}$/.test(str)) return `${str.substring(0, 4)}-${str.substring(4, 6)}-${str.substring(6, 8)}`;
+
+      // 3. Format ISO YYYY-MM-DD
       if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+
+      // 4. Format DD/MM/YYYY atau DD-MM-YYYY
       if (/^\d{2}[\/\-]\d{2}[\/\-]\d{4}$/.test(str)) {
         const p = str.split(/[\/\-]/);
         return `${p[2]}-${p[1]}-${p[0]}`;
       }
       return null;
     }
+
 
     function formatExcelTime(val) {
       if (val === null || val === undefined || val === "") return "";
