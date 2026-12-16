@@ -114,32 +114,24 @@
       }
     }
 
-        function parseExcelDateToISO(val) {
+    function parseExcelDateToISO(val) {
       if (val === null || val === undefined || val === "") return null;
       const str = val.toString().trim();
 
-      // 1. Cek format YYYYMMDD (baik berupa teks maupun angka 20261204) TERLEBIH DAHULU
       if (/^\d{8}$/.test(str)) {
         return `${str.substring(0, 4)}-${str.substring(4, 6)}-${str.substring(6, 8)}`;
       }
-
-      // 2. Baru cek Excel serial date (angka kecil < 2958465, misal 46360)
       if (typeof val === "number" && val > 1000 && val < 2958465) {
         const dateObj = new Date(Math.round((val - 25569) * 86400 * 1000));
         if (!isNaN(dateObj.getTime())) return dateObj.toISOString().split('T')[0];
       }
-
-      // 3. Format ISO YYYY-MM-DD
       if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
-
-      // 4. Format DD/MM/YYYY atau DD-MM-YYYY
       if (/^\d{2}[\/\-]\d{2}[\/\-]\d{4}$/.test(str)) {
         const p = str.split(/[\/\-]/);
         return `${p[2]}-${p[1]}-${p[0]}`;
       }
       return null;
     }
-
 
     function formatExcelTime(val) {
       if (val === null || val === undefined || val === "") return "";
@@ -226,7 +218,6 @@
 
           const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
 
-          // Deteksi apakah file memiliki kolom Supply Address / Quantity Per Container (24 kolom)
           let is24ColFormat = false;
           for (let h = 0; h < Math.min(rawRows.length, 15); h++) {
             const rowStr = (rawRows[h] || []).join(" ").toUpperCase();
@@ -236,7 +227,6 @@
             }
           }
 
-          // Ambil Master Part aktif untuk fallback SNP / Supply Address
           const masterMap = new Map();
           const { data: masterParts } = await db.from('hpm_master_part').select('*');
           (masterParts || []).forEach(mp => {
@@ -246,6 +236,7 @@
           const validRecords = [];
           const generatedSlips = [];
           const generatedPccs = [];
+          const slipNumbersProcessed = new Set();
           let skippedForecast = 0;
 
           for (let i = 0; i < rawRows.length; i++) {
@@ -257,7 +248,6 @@
             if (!colA || !colF || !colI) continue;
             if (colA.toUpperCase().includes("PLAN CODE") || colA.toUpperCase().includes("CALCULATION") || colA.toUpperCase().includes("HONDA")) continue;
 
-            // Lewati baris FORECAST atau baris yang belum memiliki nomor slip angka
             const adjSlipNo = is24ColFormat ? (row[9] || "").toString().trim() : "";
             const effectiveSlipNo = adjSlipNo || colI;
             if (effectiveSlipNo.toUpperCase().includes("FORECAST") || !/\d{6,}/.test(effectiveSlipNo)) {
@@ -265,7 +255,6 @@
               continue;
             }
 
-            // Mapping indeks kolom persis sesuai header Excel (A..X untuk 24 kolom, A..R untuk 18 kolom)
             const idxDelDate = is24ColFormat ? 10 : 9;  // K
             const idxAdjDate = is24ColFormat ? 11 : 10; // L
             const idxDelTime = is24ColFormat ? 12 : 11; // M
@@ -289,7 +278,6 @@
 
             const invCat = (row[idxInvCat] || "").toString().trim(); // Q
             const supplyAddress = is24ColFormat ? (row[17] || "").toString().trim() : ""; // R
-            // Prioritaskan kolom Revisi (T = 19, X = 23) jika terisi, jika kosong pakai kolom utama (S = 18, W = 22)
             const kdLotFrom = is24ColFormat
               ? ((row[19] || "").toString().trim() || (row[18] || "").toString().trim())
               : (row[16] || "").toString().trim();
@@ -331,37 +319,43 @@
             });
 
             // =========================================================================
-            // KHUSUS MODE ALOZ / BLSI: OTOMATIS BENTUK DATA SLIP & PECAH KARTU PCC
+            // KHUSUS MODE ALOZ / BLSI: MAPPING 100% SESUAI KOLOM PrintSLIP & PrintPCC
             // =========================================================================
             if (isAlozMode() && effectiveQty > 0) {
+              slipNumbersProcessed.add(effectiveSlipNo);
               const mp = masterMap.get(colF) || {};
               const snp = qtyPerContainerRaw || parseInt(mp.snp || mp.qty_per_box || 0, 10) || effectiveQty;
               const finalSupplyAddr = supplyAddress || mp.supply_addr || "";
               const validDateClean = validDateRaw.replace(/[^0-9]/g, "") || (effectiveDate ? effectiveDate.replace(/-/g, "") : "");
               const seqAwal = validDateClean ? `${validDateClean}0010` : "";
               const seqAkhir = validDateClean ? `${validDateClean}0020` : "";
+              const dateSlash = formatDateDDMMYY(effectiveDate);
+              const dateDash = formatDateDDMM(effectiveDate);
+              const slipBarcode23 = `${effectiveSlipNo}00001${String(effectiveQty).padStart(6, '0')}`;
 
-              // 1. Bentuk 1 Dokumen SLIP
+              // 1. Data Dokumen SLIP (sesuai kolom PrintSLIP.html)
               generatedSlips.push({
-                slip_no: `${effectiveSlipNo} - 00`,
-                location_cd: locFrom,
-                ship_to_cd: shipTo,
-                plan_code: colA,
-                supply_adr: finalSupplyAddr,
-                parts_no: colF,
-                parts_color: color,
-                parts_name: desc,
-                kd_lot_no: kdLotFrom,
-                production_seq_no: seqAwal,
-                inv_category: invCat,
-                delivery_date: effectiveDate,
-                date_str: formatDateDDMMYY(effectiveDate),
-                time_str: effectiveTime,
-                qty: effectiveQty,
-                source_mode: 'ALOZ_BLSI'
+                slip: effectiveSlipNo,
+                order_class: ' - 00',
+                next_supply_addr: locFrom,
+                to_code: shipTo,
+                from_code: colA,
+                supply_addr: finalSupplyAddr,
+                part_no: colF,
+                color_code: color,
+                part_name: desc,
+                kd_lot: kdLotFrom,
+                prod_seq: seqAwal,
+                inventory_cat: invCat,
+                del_date: dateSlash,
+                ship_date: effectiveDate,
+                ship_time: effectiveTime,
+                ship_qty: effectiveQty,
+                barcode_value: slipBarcode23,
+                qr_value: slipBarcode23
               });
 
-              // 2. Pecah menjadi N Kartu PCC (Qty ÷ Quantity Per Container)
+              // 2. Pecah menjadi N Kartu PCC (sesuai kolom PrintPCC.html)
               const totalCards = Math.max(1, Math.ceil(effectiveQty / snp));
               const halfCards = Math.ceil(totalCards / 2);
 
@@ -372,29 +366,29 @@
                 const cardSeqStr = String(c).padStart(5, '0');
                 const cardQtyStr = String(snp).padStart(6, '0');
                 const barcode23 = `${effectiveSlipNo}${cardSeqStr}${cardQtyStr}`;
+                const barcodeVisual = `${effectiveSlipNo} - ${cardSeqStr} - ${cardQtyStr}`;
 
                 generatedPccs.push({
-                  barcode: barcode23,
-                  slip_no: effectiveSlipNo,
-                  card_no: c,
-                  total_cards: totalCards,
-                  from_loc: locFrom,
-                  to_loc: `${locTo} - ${shipTo}`,
-                  supply_address: finalSupplyAddr,
+                  from_code: locFrom,
+                  to_code: `${locTo} - ${shipTo}`,
+                  supply_addr: finalSupplyAddr,
+                  next_supply_addr: '',
                   ms_id: 'LOGKDEXPORT',
-                  inventory_category: invCat,
-                  parts_no: colF,
-                  parts_name: desc,
-                  part_color_code: color,
+                  inventory_cat: invCat,
+                  part_no: colF,
+                  part_name: desc,
+                  color_code: color,
                   ps_code: colA,
                   order_class: '1',
-                  production_seq_no: cardSeqNo,
-                  kd_lot_no: cardLotNo,
+                  sp_order_no: '',
+                  prod_seq: cardSeqNo,
+                  kd_lot: cardLotNo,
                   ship_qty: snp,
-                  delivery_date: effectiveDate,
-                  date_str: formatDateDDMM(effectiveDate),
-                  time_str: effectiveTime,
-                  source_mode: 'ALOZ_BLSI'
+                  ship_date: dateDash,
+                  ship_time: effectiveTime,
+                  barcode_value: barcode23,
+                  barcode_visual: barcodeVisual,
+                  qr_value: barcode23
                 });
               }
             }
@@ -419,15 +413,19 @@
           if (isAlozMode() && generatedSlips.length > 0) {
             showLoading(`Menyimpan ${generatedSlips.length} SLIP & ${generatedPccs.length} Kartu PCC ALOZ/BLSI...`);
 
-            const { error: errSlip } = await db
-              .from('hpm_data_slip')
-              .upsert(generatedSlips, { onConflict: 'slip_no' });
-            if (errSlip) console.warn("Info upsert SLIP:", errSlip.message);
+            const slipList = Array.from(slipNumbersProcessed);
+            // Bersihkan data SLIP & PCC lama untuk nomor slip yang di-upload ulang agar tidak duplikat
+            await db.from('hpm_data_slip').delete().in('slip', slipList);
 
-            const { error: errPcc } = await db
-              .from('hpm_data_label')
-              .upsert(generatedPccs, { onConflict: 'barcode' });
-            if (errPcc) console.warn("Info upsert PCC:", errPcc.message);
+            for (const sNo of slipList) {
+              await db.from('hpm_data_label').delete().like('barcode_value', `${sNo}%`);
+            }
+
+            const { error: errSlip } = await db.from('hpm_data_slip').insert(generatedSlips);
+            if (errSlip) throw new Error("Gagal simpan SLIP: " + errSlip.message);
+
+            const { error: errPcc } = await db.from('hpm_data_label').insert(generatedPccs);
+            if (errPcc) throw new Error("Gagal simpan PCC: " + errPcc.message);
           }
 
           hideLoading();
