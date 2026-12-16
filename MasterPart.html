@@ -22,12 +22,16 @@
     <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
         <div class="flex items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-            SHARED DATABASE • PLANT 2 & ALOZ / BLSI
+          <span id="masterBadge" class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold">
+            DATABASE PLANT 2 / REGULAR
           </span>
         </div>
-        <h1 class="text-xl font-extrabold text-slate-900 mt-1">Master Data Part (hpm_master_part)</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Referensi standar Part Number, Part Name, SNP / Qty Per Container, dan jalur suplai untuk semua mode operasional.</p>
+        <h1 class="text-xl font-extrabold text-slate-900 mt-1">
+          Master Data Part (<span id="tableNameLabel" class="font-mono text-base">hpm_master_part</span>)
+        </h1>
+        <p id="masterDesc" class="text-xs text-slate-500 mt-0.5">
+          Referensi standar Part Number, Part Name, SNP / Qty Per Container, dan jalur suplai khusus jalur aktif.
+        </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
@@ -136,17 +140,46 @@
   <script>
     let allParts = [];
 
+    function getTargetMasterTable() {
+      if (typeof getHpmTable === 'function') {
+        return getHpmTable('hpm_master_part');
+      }
+      const mode = localStorage.getItem('hpm_active_mode') || 'PLANT2';
+      return mode === 'ALOZ_BLSI' ? 'hpm_master_part_aloz' : 'hpm_master_part';
+    }
+
+    function applyHeaderModeUI() {
+      const mode = localStorage.getItem('hpm_active_mode') || 'PLANT2';
+      const isAloz = mode === 'ALOZ_BLSI';
+      const tableName = getTargetMasterTable();
+      const badge = document.getElementById('masterBadge');
+
+      document.getElementById('tableNameLabel').textContent = tableName;
+
+      if (isAloz) {
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold';
+        badge.textContent = 'DATABASE ALOZ / BLSI (TERPISAH)';
+        document.getElementById('masterDesc').textContent =
+          'Referensi khusus Part Number, Part Name, SNP / Qty Per Container, dan Supply Address untuk jalur ALOZ / BLSI.';
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold';
+        badge.textContent = 'DATABASE PLANT 2 / REGULAR';
+        document.getElementById('masterDesc').textContent =
+          'Referensi standar Part Number, Part Name, SNP / Qty Per Container, dan jalur suplai untuk jalur Plant 2 / Regular.';
+      }
+    }
+
     async function loadMasterPart() {
       if (!db) return;
       const { data, error } = await db
-        .from('hpm_master_part')
+        .from(getTargetMasterTable())
         .select('*')
         .order('part_no', { ascending: true });
 
       if (error) {
         console.error(error);
         document.getElementById('tbodyPart').innerHTML =
-          `<tr><td colspan="7" class="py-8 text-center text-red-500">Gagal memuat data: ${error.message}</td></tr>`;
+          `<tr><td colspan="7" class="py-8 text-center text-red-500">Gagal memuat data (${getTargetMasterTable()}): ${error.message}</td></tr>`;
         return;
       }
       allParts = data || [];
@@ -165,7 +198,7 @@
       const tbody = document.getElementById('tbodyPart');
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada data Master Part yang cocok.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada data Master Part di tabel <span class="font-mono font-semibold">${getTargetMasterTable()}</span>.</td></tr>`;
         return;
       }
 
@@ -232,7 +265,7 @@
       };
 
       const { error } = await db
-        .from('hpm_master_part')
+        .from(getTargetMasterTable())
         .upsert(payload, { onConflict: 'part_no' });
 
       if (error) {
@@ -246,7 +279,7 @@
     async function hapusPart(key) {
       if (!confirm('Hapus item Master Part ini?')) return;
       const col = isNaN(Number(key)) ? 'part_no' : 'id';
-      const { error } = await db.from('hpm_master_part').delete().eq(col, key);
+      const { error } = await db.from(getTargetMasterTable()).delete().eq(col, key);
       if (error) {
         alert('Gagal menghapus: ' + error.message);
         return;
@@ -280,21 +313,24 @@
         }
 
         const { error } = await db
-          .from('hpm_master_part')
+          .from(getTargetMasterTable())
           .upsert(mapped, { onConflict: 'part_no' });
 
         if (error) {
           alert('Gagal import Excel: ' + error.message);
           return;
         }
-        alert(`Berhasil mengimpor ${mapped.length} data Master Part!`);
+        alert(`Berhasil mengimpor ${mapped.length} data ke ${getTargetMasterTable()}!`);
         loadMasterPart();
       };
       reader.readAsArrayBuffer(file);
       event.target.value = '';
     }
 
-    window.addEventListener('DOMContentLoaded', loadMasterPart);
+    window.addEventListener('DOMContentLoaded', () => {
+      applyHeaderModeUI();
+      loadMasterPart();
+    });
   </script>
 </body>
 </html>
