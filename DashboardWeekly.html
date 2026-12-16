@@ -38,7 +38,7 @@
             <i class="fas fa-calendar-week text-sky-600"></i> Import Master Data Weekly (Excel Customer Utuh)
           </h2>
           <p id="modeWeeklyDesc" class="text-xs text-slate-500 mt-0.5">
-            Upload langsung file Excel Weekly asli dari HPM tanpa perlu hapus kop surat <code class="bg-slate-100 px-1 rounded">FM.OD.PL-40</code> atau baris kuning.
+            Upload langsung file Excel Weekly asli dari HPM tanpa perlu hapus kop surat <code class="bg-slate-100 px-1 rounded">FM.OD.PL-40</code> atau baris kuning. Baris <b>FORECAST</b> otomatis dilewati.
           </p>
         </div>
         <span id="totalBadge" class="text-xs font-bold bg-sky-50 text-sky-700 px-3 py-1.5 rounded-lg border border-sky-200">
@@ -62,7 +62,7 @@
           <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Cari Part Number, Description, Slip No, atau KD Lot..." class="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none">
         </div>
         <div class="flex items-center gap-2 text-[11px] text-slate-500">
-          <span class="inline-block w-3 h-3 rounded bg-amber-100 border border-amber-300"></span> Kolom kuning = Revisi Adjustment
+          <span class="inline-block w-3 h-3 rounded bg-amber-100 border border-amber-300"></span> Kolom kuning = Revisi Adjustment • Baris FORECAST otomatis dilewati
         </div>
       </div>
 
@@ -110,7 +110,7 @@
       if (isAlozMode()) {
         badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
         badge.textContent = 'MODE: ALOZ / BLSI (AUTO GENERATE SLIP & PCC)';
-        desc.innerHTML = 'Upload Excel Weekly ALOZ/BLSI (24 kolom) — sistem otomatis menyimpan jadwal ke <code class="bg-slate-100 px-1 rounded">hpm_weekly_aloz</code> sekaligus memecah data <b>SLIP</b> & <b>Kartu PCC</b> siap cetak.';
+        desc.innerHTML = 'Upload Excel Weekly ALOZ/BLSI (Kolom A–X) — baris <b>FORECAST</b> otomatis diabaikan, hanya baris dengan <b>Nomor Slip</b> yang disimpan ke <code class="bg-slate-100 px-1 rounded">hpm_weekly_aloz</code> serta dipecah otomatis menjadi <b>SLIP</b> & <b>Kartu PCC</b>.';
       }
     }
 
@@ -139,7 +139,6 @@
         return `${hh}:${mm}`;
       }
       const str = val.toString().trim();
-      // Handle format angka jam HPM seperti 83000 -> 08:30 atau 143000 -> 14:30
       if (/^\d{5,6}$/.test(str)) {
         const padded = str.padStart(6, '0');
         return `${padded.substring(0, 2)}:${padded.substring(2, 4)}`;
@@ -216,7 +215,7 @@
 
           const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
 
-          // Deteksi otomatis apakah format 24 kolom (ada kolom Adjustment Slip No di index 9 & Supply Address di index 18)
+          // Deteksi apakah file memiliki kolom Supply Address / Quantity Per Container (24 kolom)
           let is24ColFormat = false;
           for (let h = 0; h < Math.min(rawRows.length, 15); h++) {
             const rowStr = (rawRows[h] || []).join(" ").toUpperCase();
@@ -226,7 +225,7 @@
             }
           }
 
-          // Ambil Master Part aktif untuk fallback SNP / Supply Address jika di Excel kosong
+          // Ambil Master Part aktif untuk fallback SNP / Supply Address
           const masterMap = new Map();
           const { data: masterParts } = await db.from('hpm_master_part').select('*');
           (masterParts || []).forEach(mp => {
@@ -236,27 +235,33 @@
           const validRecords = [];
           const generatedSlips = [];
           const generatedPccs = [];
+          let skippedForecast = 0;
 
           for (let i = 0; i < rawRows.length; i++) {
             const row = rawRows[i];
-            const colA = (row[0] || "").toString().trim();
-            const colF = (row[5] || "").toString().trim();
-            const colI = (row[8] || "").toString().trim();
+            const colA = (row[0] || "").toString().trim(); // Plan Code
+            const colF = (row[5] || "").toString().trim(); // Part Number
+            const colI = (row[8] || "").toString().trim(); // Slip No
 
             if (!colA || !colF || !colI) continue;
             if (colA.toUpperCase().includes("PLAN CODE") || colA.toUpperCase().includes("CALCULATION") || colA.toUpperCase().includes("HONDA")) continue;
 
-            // Mapping indeks kolom sesuai format 24 kolom (ALOZ/BLSI) vs 18 kolom (Plant 2)
+            // Lewati baris FORECAST atau baris yang belum memiliki nomor slip angka
             const adjSlipNo = is24ColFormat ? (row[9] || "").toString().trim() : "";
             const effectiveSlipNo = adjSlipNo || colI;
+            if (effectiveSlipNo.toUpperCase().includes("FORECAST") || !/\d{6,}/.test(effectiveSlipNo)) {
+              skippedForecast++;
+              continue;
+            }
 
-            const idxDelDate = is24ColFormat ? 10 : 9;
-            const idxAdjDate = is24ColFormat ? 11 : 10;
-            const idxDelTime = is24ColFormat ? 12 : 11;
-            const idxAdjTime = is24ColFormat ? 13 : 12;
-            const idxDelQty  = is24ColFormat ? 14 : 13;
-            const idxAdjQty  = is24ColFormat ? 15 : 14;
-            const idxInvCat  = is24ColFormat ? 16 : 15;
+            // Mapping indeks kolom persis sesuai header Excel (A..X untuk 24 kolom, A..R untuk 18 kolom)
+            const idxDelDate = is24ColFormat ? 10 : 9;  // K
+            const idxAdjDate = is24ColFormat ? 11 : 10; // L
+            const idxDelTime = is24ColFormat ? 12 : 11; // M
+            const idxAdjTime = is24ColFormat ? 13 : 12; // N
+            const idxDelQty  = is24ColFormat ? 14 : 13; // O
+            const idxAdjQty  = is24ColFormat ? 15 : 14; // P
+            const idxInvCat  = is24ColFormat ? 16 : 15; // Q
 
             const delDateISO = parseExcelDateToISO(row[idxDelDate]);
             const adjDateISO = parseExcelDateToISO(row[idxAdjDate]);
@@ -271,23 +276,24 @@
             const adjQty = hasAdjQty ? parseInt(row[idxAdjQty], 10) : null;
             const effectiveQty = hasAdjQty ? adjQty : delQty;
 
-            const invCat = (row[idxInvCat] || "").toString().trim();
-            const supplyAddress = is24ColFormat ? (row[17] || "").toString().trim() : "";
+            const invCat = (row[idxInvCat] || "").toString().trim(); // Q
+            const supplyAddress = is24ColFormat ? (row[17] || "").toString().trim() : ""; // R
+            // Prioritaskan kolom Revisi (T = 19, X = 23) jika terisi, jika kosong pakai kolom utama (S = 18, W = 22)
             const kdLotFrom = is24ColFormat
               ? ((row[19] || "").toString().trim() || (row[18] || "").toString().trim())
               : (row[16] || "").toString().trim();
-            const qtyPerContainerRaw = is24ColFormat ? (parseInt(row[20], 10) || 0) : 0;
-            const validDateRaw = is24ColFormat ? (row[21] || "").toString().trim() : "";
+            const qtyPerContainerRaw = is24ColFormat ? (parseInt(row[20], 10) || 0) : 0; // U
+            const validDateRaw = is24ColFormat ? (row[21] || "").toString().trim() : ""; // V
             const kdLotTo = is24ColFormat
               ? ((row[23] || "").toString().trim() || (row[22] || "").toString().trim())
               : (row[17] || "").toString().trim();
 
-            const locFrom = (row[1] || "").toString().trim();
-            const locTo   = (row[2] || "").toString().trim();
-            const shipTo  = (row[3] || "").toString().trim();
-            const dest    = (row[4] || "").toString().trim();
-            const color   = (row[6] || "").toString().trim();
-            const desc    = (row[7] || "").toString().trim();
+            const locFrom = (row[1] || "").toString().trim(); // B
+            const locTo   = (row[2] || "").toString().trim(); // C
+            const shipTo  = (row[3] || "").toString().trim(); // D
+            const dest    = (row[4] || "").toString().trim(); // E
+            const color   = (row[6] || "").toString().trim(); // G
+            const desc    = (row[7] || "").toString().trim(); // H
 
             validRecords.push({
               unique_key: `${effectiveSlipNo}|${colF}`,
@@ -344,7 +350,7 @@
                 source_mode: 'ALOZ_BLSI'
               });
 
-              // 2. Pecah menjadi N Kartu PCC (Qty ÷ Qty Per Container)
+              // 2. Pecah menjadi N Kartu PCC (Qty ÷ Quantity Per Container)
               const totalCards = Math.max(1, Math.ceil(effectiveQty / snp));
               const halfCards = Math.ceil(totalCards / 2);
 
@@ -385,7 +391,7 @@
 
           if (validRecords.length === 0) {
             hideLoading();
-            return alert("⚠️ Tidak ditemukan baris transaksi Weekly yang valid di dalam file Excel.");
+            return alert("⚠️ Tidak ditemukan baris dengan Nomor Slip yang valid (seluruh baris berstatus FORECAST atau kosong).");
           }
 
           const uniqueMap = new Map();
@@ -399,7 +405,6 @@
 
           if (error) throw error;
 
-          // Jika mode ALOZ/BLSI, simpan juga SLIP & PCC hasil pecahan otomatis
           if (isAlozMode() && generatedSlips.length > 0) {
             showLoading(`Menyimpan ${generatedSlips.length} SLIP & ${generatedPccs.length} Kartu PCC ALOZ/BLSI...`);
 
@@ -416,9 +421,9 @@
 
           hideLoading();
           if (isAlozMode()) {
-            alert(`✅ Upload Weekly ALOZ / BLSI Berhasil!\n\n• Jadwal Weekly: ${finalRows.length} baris\n• Dokumen SLIP Siap Cetak: ${generatedSlips.length} slip\n• Kartu PCC Terpecah Otomatis: ${generatedPccs.length} kartu`);
+            alert(`✅ Upload Weekly ALOZ / BLSI Berhasil!\n\n• Baris Fix Masuk: ${finalRows.length} baris (FORECAST dilewati: ${skippedForecast})\n• Dokumen SLIP Siap Cetak: ${generatedSlips.length} slip\n• Kartu PCC Terpecah Otomatis: ${generatedPccs.length} kartu`);
           } else {
-            alert(`✅ Upload berhasil!\n\nTotal Data Diproses: ${finalRows.length} Baris.`);
+            alert(`✅ Upload berhasil!\n\nTotal Data Diproses: ${finalRows.length} Baris (FORECAST dilewati: ${skippedForecast}).`);
           }
 
           document.getElementById('excelFile').value = "";
