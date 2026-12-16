@@ -209,7 +209,8 @@ function getHpmTable(baseTable) {
     const mapAloz = {
       'hpm_data_label': 'hpm_data_label_aloz',
       'hpm_data_slip': 'hpm_data_slip_aloz',
-      'hpm_weekly': 'hpm_weekly_aloz'
+      'hpm_weekly': 'hpm_weekly_aloz',
+      'hpm_master_part': 'hpm_master_part_aloz'
     };
     return mapAloz[baseTable] || baseTable;
   }
