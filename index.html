@@ -3,162 +3,310 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HPM Delivery Control — Pilih Jalur Operasional</title>
+  <title>HPM Delivery Control System</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
   </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
+<body class="bg-slate-100 text-slate-800 h-screen overflow-hidden flex flex-col">
 
-  <!-- Top Bar -->
-  <header class="w-full bg-white border-b border-slate-200/80 px-6 py-4">
-    <div class="max-w-5xl mx-auto flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-red-600 text-white font-extrabold flex items-center justify-center shadow-sm">
-          HPM
+  <!-- =========================================================
+       GERBANG PILIHAN JALUR AWAL (PLANT 2 vs ALOZ / BLSI)
+  ========================================================== -->
+  <div id="modeGate" class="fixed inset-0 z-50 bg-slate-50 overflow-y-auto flex flex-col justify-between">
+    <header class="w-full bg-white border-b border-slate-200/80 px-6 py-4">
+      <div class="max-w-5xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-red-600 text-white font-extrabold flex items-center justify-center shadow-sm">
+            HPM
+          </div>
+          <div>
+            <h1 class="text-base font-bold text-slate-900 leading-tight">HPM Delivery Control System</h1>
+            <p class="text-xs text-slate-500">PT Kyoraku Blowmolding Indonesia • PPIC & Warehouse</p>
+          </div>
         </div>
-        <div>
-          <h1 class="text-base font-bold text-slate-900 leading-tight">HPM Delivery Control System</h1>
-          <p class="text-xs text-slate-500">PT Kyoraku Blowmolding Indonesia • PPIC & Warehouse</p>
-        </div>
+        <span id="gateClock" class="hidden sm:inline-block text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></span>
       </div>
-      <span id="clockBadge" class="hidden sm:inline-block text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></span>
-    </div>
-  </header>
+    </header>
 
-  <!-- Main Selection Portal -->
-  <main class="max-w-5xl w-full mx-auto px-6 py-12">
-    <div class="text-center max-w-2xl mx-auto mb-10">
-      <span class="inline-block text-xs font-bold uppercase tracking-wider text-red-600 bg-red-50 border border-red-100 px-3 py-1 rounded-full mb-3">
-        Pilih Jalur Delivery
-      </span>
-      <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-        Silakan pilih jalur operasional
-      </h2>
-      <p class="text-sm text-slate-500 mt-2">
-        Menu dan format cetak tetap sama—pilih sesuai kebutuhan alur input data hari ini.
-      </p>
-    </div>
+    <main class="max-w-5xl w-full mx-auto px-6 py-10">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="inline-block text-xs font-bold uppercase tracking-wider text-red-600 bg-red-50 border border-red-100 px-3 py-1 rounded-full mb-3">
+          Pilih Jalur Delivery
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          Silakan pilih jalur operasional
+        </h2>
+        <p class="text-sm text-slate-500 mt-2">
+          Menu dan format cetak tetap sama—pilih sesuai kebutuhan alur input data hari ini.
+        </p>
+      </div>
 
-    <!-- 2 Mode Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-      <!-- Card 1: Plant 2 / Regular -->
-      <button onclick="pilihJalur('PLANT2', 'DashboardPCC.html')"
-        class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between mb-5">
-            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-              </svg>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Card 1: Plant 2 / Regular -->
+        <button onclick="masukJalur('PLANT2')"
+          class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors text-lg">
+                <i class="fas fa-boxes"></i>
+              </div>
+              <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700">
+                FULL WORKFLOW
+              </span>
             </div>
-            <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700">
-              FULL WORKFLOW
-            </span>
+            <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">
+              Plant 2 / Regular
+            </h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+              Alur lengkap pengiriman Plant 2: upload file TXT (PCC & SLIP) dari customer, sinkronisasi jadwal Weekly, dan cetak dokumen PCC maupun SLIP.
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>Upload TXT PCC & SLIP Customer</li>
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>Upload & Monitoring Jadwal Weekly</li>
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>Cetak Kartu PCC & Dokumen SLIP</li>
+            </ul>
           </div>
+          <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-blue-600">
+            <span>Masuk ke Menu Plant 2</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
 
-          <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">
-            Plant 2 / Regular
-          </h3>
-          <p class="text-sm text-slate-500 mt-2 leading-relaxed">
-            Alur lengkap pengiriman Plant 2: upload file TXT (PCC & SLIP) dari customer, sinkronisasi jadwal Weekly, dan cetak dokumen PCC maupun SLIP.
-          </p>
-
-          <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
-            <li class="flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-              <span>Upload TXT PCC & SLIP Customer</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-              <span>Upload & Monitoring Jadwal Weekly</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-              <span>Cetak Kartu PCC & Dokumen SLIP</span>
-            </li>
-          </ul>
-        </div>
-
-        <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-blue-600">
-          <span>Masuk ke Menu Plant 2</span>
-          <span class="group-hover:translate-x-1 transition-transform">→</span>
-        </div>
-      </button>
-
-      <!-- Card 2: ALOZ / BLSI -->
-      <button onclick="pilihJalur('ALOZ_BLSI', 'DashboardWeekly.html')"
-        class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between mb-5">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
-              </svg>
+        <!-- Card 2: ALOZ / BLSI -->
+        <button onclick="masukJalur('ALOZ_BLSI')"
+          class="group text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-600 p-7 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors text-lg">
+                <i class="fas fa-cloud-upload-alt"></i>
+              </div>
+              <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                WEEKLY ONLY
+              </span>
             </div>
-            <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700">
-              WEEKLY ONLY
-            </span>
+            <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-emerald-600 transition-colors">
+              ALOZ / BLSI
+            </h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+              Data TXT PCC & SLIP customer sudah masuk otomatis bersama data Plant—cukup langsung upload jadwal Weekly saja lalu cetak PCC & SLIP seperti biasa.
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Langsung Upload File Weekly (Tanpa Upload TXT Ulang)</li>
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Otomatis Terhubung dengan Data PCC & SLIP yang Ada</li>
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Menu Cetak PCC & SLIP Sama Persis</li>
+            </ul>
           </div>
+          <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-emerald-600">
+            <span>Masuk ke Menu ALOZ / BLSI</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+      </div>
+    </main>
 
-          <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-emerald-600 transition-colors">
-            ALOZ / BLSI
-          </h3>
-          <p class="text-sm text-slate-500 mt-2 leading-relaxed">
-            Data TXT PCC & SLIP customer sudah masuk otomatis bersama data Plant—cukup langsung upload jadwal Weekly saja lalu cetak PCC & SLIP seperti biasa.
-          </p>
+    <footer class="w-full py-5 text-center text-xs text-slate-400">
+      HPM Label & Delivery Control System • Terhubung ke Supabase Cloud
+    </footer>
+  </div>
 
-          <ul class="mt-5 space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4">
-            <li class="flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-              <span>Langsung Upload File Weekly (Tanpa Upload TXT Ulang)</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-              <span>Otomatis Terhubung dengan Data PCC & SLIP yang Ada</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-              <span>Menu Cetak PCC & SLIP Sama Persis</span>
-            </li>
-          </ul>
+  <!-- =========================================================
+       LAYOUT UTAMA DENGAN SIDEBAR + IFRAME KONTEN
+  ========================================================== -->
+  <div class="flex flex-1 h-full overflow-hidden">
+
+    <!-- Backdrop Mobile -->
+    <div id="sidebarBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+    <!-- Sidebar Navigasi -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-300 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Brand -->
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-red-600 text-white font-extrabold flex items-center justify-center text-sm shadow">
+            HPM
+          </div>
+          <div>
+            <div class="text-sm font-bold text-white leading-tight">HPM Control</div>
+            <div class="text-[11px] text-slate-400">PT KBI • Warehouse</div>
+          </div>
         </div>
+        <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
 
-        <div class="mt-7 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-emerald-600">
-          <span>Masuk ke Menu ALOZ / BLSI</span>
-          <span class="group-hover:translate-x-1 transition-transform">→</span>
+      <!-- Menu Links -->
+      <nav class="flex-1 overflow-y-auto p-3 space-y-1 text-xs font-semibold">
+        <button onclick="bukaHalaman('welcome.html', 'Dashboard Overview', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-red-600 text-white transition">
+          <i class="fas fa-home w-4 text-center"></i>
+          <span>Dashboard Utama</span>
+        </button>
+
+        <div class="pt-3 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Jadwal & Input Data</div>
+
+        <button onclick="bukaHalaman('DashboardWeekly.html', 'Jadwal Weekly Customer', this)"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <span class="flex items-center gap-3"><i class="fas fa-calendar-week w-4 text-center text-sky-400"></i> Jadwal Weekly</span>
+          <span id="sidebarWeeklyTag" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px]">UTAMA</span>
+        </button>
+
+        <button onclick="bukaHalaman('FormPCC.html', 'Input / Upload TXT PCC', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <i class="fas fa-file-import w-4 text-center text-blue-400"></i>
+          <span>Input / TXT PCC</span>
+        </button>
+
+        <button onclick="bukaHalaman('FormSLIP.html', 'Input / Upload TXT SLIP', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <i class="fas fa-file-upload w-4 text-center text-amber-400"></i>
+          <span>Input / TXT SLIP</span>
+        </button>
+
+        <div class="pt-3 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Data & Printing Center</div>
+
+        <button onclick="bukaHalaman('DashboardPCC.html', 'Data Master PCC', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <i class="fas fa-tags w-4 text-center text-blue-400"></i>
+          <span>Data Label PCC</span>
+        </button>
+
+        <button onclick="bukaHalaman('DashboardSLIP.html', 'Data Master SLIP', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <i class="fas fa-file-invoice w-4 text-center text-amber-400"></i>
+          <span>Data Dokumen SLIP</span>
+        </button>
+
+        <button onclick="bukaHalaman('PrintPCC.html', 'Cetak Label PCC', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <i class="fas fa-print w-4 text-center text-emerald-400"></i>
+          <span>Cetak Label PCC</span>
+        </button>
+
+        <button onclick="bukaHalaman('PrintSLIP.html', 'Cetak Dokumen SLIP', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <i class="fas fa-receipt w-4 text-center text-rose-400"></i>
+          <span>Cetak Dokumen SLIP</span>
+        </button>
+
+        <button onclick="bukaHalaman('DashboardResume.html', 'Resume Pengiriman', this)"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 transition">
+          <i class="fas fa-chart-bar w-4 text-center text-purple-400"></i>
+          <span>Resume & Laporan</span>
+        </button>
+      </nav>
+
+      <!-- Footer Sidebar: Mode Aktif & Tombol Ganti Jalur -->
+      <div class="p-4 border-t border-slate-800 bg-slate-950/50 space-y-2.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400">Jalur Aktif:</span>
+          <span id="sidebarModeBadge" class="font-bold text-blue-400">Plant 2 / Regular</span>
         </div>
-      </button>
+        <button onclick="bukaGerbangJalur()"
+          class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i class="fas fa-exchange-alt"></i>
+          <span>Ganti Jalur Delivery</span>
+        </button>
+      </div>
+    </aside>
 
+    <!-- Area Konten Utama -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <!-- Top Header -->
+      <header class="bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="w-9 h-9 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600">
+            <i class="fas fa-bars"></i>
+          </button>
+          <div>
+            <h2 id="headerTitle" class="text-sm font-bold text-slate-800 leading-tight">Dashboard Overview</h2>
+            <p class="text-[11px] text-slate-400">PT Kyoraku Blowmolding Indonesia • HPM Delivery Control</p>
+          </div>
+        </div>
+        <span id="topClock" class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></span>
+      </header>
+
+      <!-- Iframe Halaman -->
+      <iframe id="mainFrame" src="welcome.html" class="w-full flex-1 border-0 bg-slate-100"></iframe>
     </div>
-  </main>
-
-  <!-- Footer -->
-  <footer class="w-full py-5 text-center text-xs text-slate-400">
-    HPM Label & Delivery Control System • Terhubung ke Supabase Cloud
-  </footer>
+  </div>
 
   <script>
-    function pilihJalur(mode) {
-  localStorage.setItem('hpm_active_mode', mode);
-  window.location.href = 'welcome.html';
-}
+    function masukJalur(mode) {
+      localStorage.setItem('hpm_active_mode', mode);
+      terapkanModeUI(mode);
+      document.getElementById('modeGate').classList.add('hidden');
 
+      // Muat ulang welcome.html di dalam iframe agar badge di dalamnya ikut update
+      const frame = document.getElementById('mainFrame');
+      frame.src = 'welcome.html';
+    }
 
-    function updateClock() {
-      const el = document.getElementById('clockBadge');
-      if (!el) return;
-      const now = new Date();
-      el.textContent = now.toLocaleDateString('id-ID', {
+    function bukaGerbangJalur() {
+      document.getElementById('modeGate').classList.remove('hidden');
+    }
+
+    function terapkanModeUI(mode) {
+      const isAloz = mode === 'ALOZ_BLSI';
+      const badge = document.getElementById('sidebarModeBadge');
+      const weeklyTag = document.getElementById('sidebarWeeklyTag');
+
+      if (isAloz) {
+        badge.textContent = 'ALOZ / BLSI';
+        badge.className = 'font-bold text-emerald-400';
+        weeklyTag.classList.remove('hidden');
+      } else {
+        badge.textContent = 'Plant 2 / Regular';
+        badge.className = 'font-bold text-blue-400';
+        weeklyTag.classList.add('hidden');
+      }
+    }
+
+    function bukaHalaman(url, title, btnEl) {
+      document.getElementById('mainFrame').src = url;
+      document.getElementById('headerTitle').textContent = title;
+
+      // Update highlight tombol aktif di sidebar
+      document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.remove('bg-red-600', 'text-white');
+        el.classList.add('text-slate-300');
+      });
+      if (btnEl) {
+        btnEl.classList.add('bg-red-600', 'text-white');
+        btnEl.classList.remove('text-slate-300');
+      }
+
+      // Tutup sidebar otomatis di layar kecil
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebarBackdrop').classList.add('hidden');
+      }
+    }
+
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarBackdrop');
+      sb.classList.toggle('-translate-x-full');
+      bd.classList.toggle('hidden');
+    }
+
+    function updateClocks() {
+      const now = new Date().toLocaleDateString('id-ID', {
         weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
         hour: '2-digit', minute: '2-digit'
       });
+      const el1 = document.getElementById('gateClock');
+      const el2 = document.getElementById('topClock');
+      if (el1) el1.textContent = now;
+      if (el2) el2.textContent = now;
     }
-    updateClock();
-    setInterval(updateClock, 30000);
+
+    updateClocks();
+    setInterval(updateClocks, 30000);
   </script>
 </body>
 </html>
