@@ -1,187 +1,170 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Overview — HPM Delivery Control</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome - HPM Label System</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
   </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800">
+<body class="bg-slate-100 p-6 md:p-8">
 
-  <!-- Top Navbar -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-red-600 text-white font-extrabold flex items-center justify-center shadow-sm">
-          HPM
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- Hero Banner with original background -->
+    <div class="relative rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-slate-900 min-h-[220px] flex items-center">
+      <img src="https://jajaleun.com/cektruck/background1.jpg" alt="Background" class="absolute inset-0 w-full h-full object-cover opacity-35">
+      <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-transparent"></div>
+      <div class="relative z-10 p-8 md:p-10 w-full flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="max-w-2xl">
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/20 border border-red-500/30 text-red-300 text-xs font-semibold">
+              <i class="fas fa-bolt"></i> Supabase + Vercel Cloud Edition
+            </span>
+            <span id="activeModeBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-bold">
+              <i class="fas fa-route"></i> Plant 2 / Regular
+            </span>
+          </div>
+          <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+            Selamat Datang, Sahabat KBI – HPM
+          </h1>
+          <p id="activeModeDesc" class="text-slate-300 text-sm mt-2 leading-relaxed">
+            Sistem terintegrasi untuk import jadwal Weekly HPM, manajemen label PCC & SLIP, serta rekap pengiriman harian secara real-time.
+          </p>
         </div>
+
+        <div class="shrink-0">
+          <a href="index.html" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold backdrop-blur-sm transition">
+            <i class="fas fa-exchange-alt"></i> Ganti Jalur
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
         <div>
-          <h1 class="text-base font-bold text-slate-900">Dashboard Overview</h1>
-          <p class="text-xs text-slate-500">PT Kyoraku Blowmolding Indonesia • HPM Delivery Control</p>
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Data PCC</p>
+          <h3 id="statPcc" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+          <i class="fas fa-tags"></i>
         </div>
       </div>
 
-      <!-- Indikator Mode Aktif & Tombol Ganti Jalur -->
-      <div class="flex items-center gap-3">
-        <div id="modeBadge" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border"></div>
-        <a href="index.html"
-          class="text-xs font-semibold text-slate-600 hover:text-red-600 bg-slate-100 hover:bg-red-50 px-3.5 py-1.5 rounded-full transition-colors">
-          ⇄ Ganti Jalur
+      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Data SLIP</p>
+          <h3 id="statSlip" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+          <i class="fas fa-file-invoice"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Jadwal Weekly</p>
+          <h3 id="statWeekly" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl">
+          <i class="fas fa-calendar-week"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Master Part</p>
+          <h3 id="statPart" class="text-2xl font-extrabold text-slate-800 mt-1">-</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+          <i class="fas fa-cubes"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Navigation Grid -->
+    <div>
+      <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">Akses Cepat Modul</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <a id="cardWeekly" href="DashboardWeekly.html" class="group bg-white p-5 rounded-xl border border-slate-200 hover:border-sky-400 hover:shadow-md transition flex items-start gap-4">
+          <div class="w-11 h-11 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center text-lg group-hover:scale-110 transition">
+            <i class="fas fa-file-excel"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-slate-800 text-sm">Upload Weekly Customer</h3>
+              <span id="tagWeekly" class="hidden px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">ALOZ / BLSI</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Upload langsung file Excel Weekly utuh tanpa hapus kop surat.</p>
+          </div>
+        </a>
+
+        <a href="PrintPCC.html" class="group bg-white p-5 rounded-xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition flex items-start gap-4">
+          <div class="w-11 h-11 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-lg group-hover:scale-110 transition">
+            <i class="fas fa-print"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Printing Center PCC</h3>
+            <p class="text-xs text-slate-500 mt-1">Filter tanggal & part number lalu cetak kartu PCC A4.</p>
+          </div>
+        </a>
+
+        <a href="PrintSLIP.html" class="group bg-white p-5 rounded-xl border border-slate-200 hover:border-rose-400 hover:shadow-md transition flex items-start gap-4">
+          <div class="w-11 h-11 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center text-lg group-hover:scale-110 transition">
+            <i class="fas fa-receipt"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Printing Center SLIP</h3>
+            <p class="text-xs text-slate-500 mt-1">Cetak dokumen 3-rangkap (Order, Receipt, Copy) A4 Landscape.</p>
+          </div>
         </a>
       </div>
     </div>
-  </header>
-
-  <!-- Main Content -->
-  <main class="max-w-7xl mx-auto px-6 py-8">
-
-    <!-- Banner Info Sesuai Jalur -->
-    <div id="modeBanner" class="mb-8 rounded-2xl p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"></div>
-
-    <!-- Grid Menu Utama -->
-    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-4">Menu Operasional & Printing Center</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-
-      <!-- 1. Jadwal Weekly (Disorot utama saat mode ALOZ/BLSI) -->
-      <a href="DashboardWeekly.html" id="cardWeekly"
-        class="group bg-white rounded-2xl border border-slate-200 hover:border-emerald-500 p-6 shadow-sm hover:shadow-md transition-all">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            WKL
-          </div>
-          <span id="badgeWeekly" class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
-            MULAI DARI SINI
-          </span>
-        </div>
-        <h3 class="text-base font-bold text-slate-900 group-hover:text-emerald-600">Jadwal & Upload Weekly</h3>
-        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-          Upload file Excel/CSV Weekly (18 & 24 kolom), cek kebutuhan container, dan sinkronisasi jadwal pengiriman.
-        </p>
-      </a>
-
-      <!-- 2. Cetak Label PCC -->
-      <a href="DashboardPCC.html"
-        class="group bg-white rounded-2xl border border-slate-200 hover:border-blue-500 p-6 shadow-sm hover:shadow-md transition-all">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-            PCC
-          </div>
-        </div>
-        <h3 class="text-base font-bold text-slate-900 group-hover:text-blue-600">Cetak Label PCC</h3>
-        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-          Kelola & cetak kartu Parts Contents Card (200mm × 70mm) lengkap dengan barcode dan KD Lot No.
-        </p>
-      </a>
-
-      <!-- 3. Cetak Dokumen SLIP -->
-      <a href="DashboardSLIP.html"
-        class="group bg-white rounded-2xl border border-slate-200 hover:border-indigo-500 p-6 shadow-sm hover:shadow-md transition-all">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
-            SLP
-          </div>
-        </div>
-        <h3 class="text-base font-bold text-slate-900 group-hover:text-indigo-600">Cetak Dokumen SLIP</h3>
-        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-          Printing center dokumen SLIP 3-rangkap (Order, Receipt, Copy) format A4 Landscape.
-        </p>
-      </a>
-
-      <!-- 4. Input / Upload TXT PCC -->
-      <a href="FormPCC.html" id="cardFormPcc"
-        class="group bg-white rounded-2xl border border-slate-200 hover:border-slate-400 p-6 shadow-sm hover:shadow-md transition-all">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
-            +PCC
-          </div>
-          <span class="badge-txt text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
-            TXT / Manual
-          </span>
-        </div>
-        <h3 class="text-base font-bold text-slate-900">Input / Upload TXT PCC</h3>
-        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-          Import file TXT PCC dari customer atau tambah data kartu PCC secara manual.
-        </p>
-      </a>
-
-      <!-- 5. Input / Upload TXT SLIP -->
-      <a href="FormSLIP.html" id="cardFormSlip"
-        class="group bg-white rounded-2xl border border-slate-200 hover:border-slate-400 p-6 shadow-sm hover:shadow-md transition-all">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
-            +SLP
-          </div>
-          <span class="badge-txt text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
-            TXT / Manual
-          </span>
-        </div>
-        <h3 class="text-base font-bold text-slate-900">Input / Upload TXT SLIP</h3>
-        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-          Import file TXT SLIP dari customer atau tambah data SLIP pengiriman baru.
-        </p>
-      </a>
-
-      <!-- 6. Resume & Rekap Delivery -->
-      <a href="DashboardResume.html"
-        class="group bg-white rounded-2xl border border-slate-200 hover:border-amber-500 p-6 shadow-sm hover:shadow-md transition-all">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-            RKP
-          </div>
-        </div>
-        <h3 class="text-base font-bold text-slate-900 group-hover:text-amber-600">Resume & Rekap Delivery</h3>
-        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-          Lihat ringkasan total pengiriman per tanggal, part number, dan cetak laporan resume.
-        </p>
-      </a>
-
-    </div>
-  </main>
+  </div>
 
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    function applyActiveMode() {
       const mode = localStorage.getItem('hpm_active_mode') || 'PLANT2';
-      const isAloz = mode === 'ALOZ_BLSI';
+      const badge = document.getElementById('activeModeBadge');
+      const desc = document.getElementById('activeModeDesc');
 
-      const badge = document.getElementById('modeBadge');
-      const banner = document.getElementById('modeBanner');
-
-      if (isAloz) {
-        badge.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border bg-emerald-50 text-emerald-700 border-emerald-200';
-        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Mode: ALOZ / BLSI (Weekly Only)';
-
-        banner.className = 'mb-8 rounded-2xl p-5 border bg-emerald-50/70 border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
-        banner.innerHTML = `
-          <div>
-            <h3 class="text-sm font-bold text-emerald-900">Jalur Aktif: ALOZ / BLSI</h3>
-            <p class="text-xs text-emerald-700 mt-0.5">Data TXT PCC & SLIP sudah masuk bersama data Plant. Silakan langsung masuk ke menu <b>Jadwal & Upload Weekly</b> lalu cetak PCC / SLIP seperti biasa.</p>
-          </div>
-          <a href="DashboardWeekly.html" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm">
-            Buka Menu Weekly →
-          </a>
-        `;
-
-        document.getElementById('cardWeekly').classList.add('ring-2', 'ring-emerald-500');
-        document.getElementById('badgeWeekly').classList.remove('hidden');
-        document.querySelectorAll('.badge-txt').forEach(el => {
-          el.textContent = 'Opsional (Sudah Masuk)';
-        });
-      } else {
-        badge.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border bg-blue-50 text-blue-700 border-blue-200';
-        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-600"></span> Mode: Plant 2 / Regular';
-
-        banner.className = 'mb-8 rounded-2xl p-5 border bg-blue-50/70 border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
-        banner.innerHTML = `
-          <div>
-            <h3 class="text-sm font-bold text-blue-900">Jalur Aktif: Plant 2 / Regular (Full Workflow)</h3>
-            <p class="text-xs text-blue-700 mt-0.5">Silakan pilih menu di bawah untuk upload TXT PCC & SLIP customer, update Weekly, atau langsung cetak dokumen.</p>
-          </div>
-        `;
+      if (mode === 'ALOZ_BLSI') {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold';
+        badge.innerHTML = '<i class="fas fa-route"></i> Jalur ALOZ / BLSI (Weekly Only)';
+        desc.textContent = 'Data TXT PCC & SLIP customer sudah masuk otomatis. Silakan langsung upload file Weekly lalu cetak PCC & SLIP seperti biasa.';
+        document.getElementById('cardWeekly').classList.add('ring-2', 'ring-emerald-400', 'border-emerald-400');
+        document.getElementById('tagWeekly').classList.remove('hidden');
       }
+    }
+
+    async function loadStats() {
+      if (!db) return;
+      try {
+        const [pcc, slip, weekly, part] = await Promise.all([
+          db.from('hpm_data_label').select('*', { count: 'exact', head: true }),
+          db.from('hpm_data_slip').select('*', { count: 'exact', head: true }),
+          db.from('hpm_weekly').select('*', { count: 'exact', head: true }),
+          db.from('hpm_master_part').select('*', { count: 'exact', head: true })
+        ]);
+        document.getElementById('statPcc').innerText = (pcc.count ?? 0).toLocaleString('id-ID');
+        document.getElementById('statSlip').innerText = (slip.count ?? 0).toLocaleString('id-ID');
+        document.getElementById('statWeekly').innerText = (weekly.count ?? 0).toLocaleString('id-ID');
+        document.getElementById('statPart').innerText = (part.count ?? 0).toLocaleString('id-ID');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyActiveMode();
+      loadStats();
     });
   </script>
 </body>
